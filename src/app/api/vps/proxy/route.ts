@@ -25,6 +25,7 @@ const ALLOWED_POST_ENDPOINTS = [
   '/api/nichos',
   '/api/nichos/toggle',
   '/api/mi-nicho',
+  '/api/nicho/dossier-pdf',
   '/api/diagnosticar-modelo',
   '/api/extraer-web',
   '/api/marcar_maps',

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { WhatsAppMultiSessionCard } from '@/components/dashboard/WhatsAppMultiSessionCard';
+import { DossierPdfUploadCard } from '@/components/dashboard/DossierPdfUploadCard';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,6 +25,7 @@ export default function WhatsAppConnectionPage() {
       </div>
 
       <WhatsAppMultiSessionCard />
+      <DossierPdfUploadCard />
     </div>
   );
 }

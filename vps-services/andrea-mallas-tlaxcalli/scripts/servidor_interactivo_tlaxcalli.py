@@ -46,7 +46,9 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS_DIR = os.path.join(BASE_DIR, "scripts")
 PROMPTS_DIR = os.path.join(BASE_DIR, "prompts")
 DATA_DIR = os.path.join(BASE_DIR, "data")
+DOSSIERS_DIR = os.path.join(BASE_DIR, "dossiers_b2b")
 os.makedirs(DATA_DIR, exist_ok=True)
+os.makedirs(DOSSIERS_DIR, exist_ok=True)
 
 PERFIL_PATH = os.path.join(SCRIPTS_DIR, "perfil_mallas_tlaxcalli.json")
 PROMPT_PATH = os.path.join(PROMPTS_DIR, "system_prompt_tlaxcalli.md")
@@ -127,6 +129,11 @@ def inicializar_tablas_ecosistema():
     if "sitio_web" not in cols:
         try:
             cur.execute("ALTER TABLE prospectos_cazador ADD COLUMN sitio_web TEXT")
+        except Exception:
+            pass
+    if "contexto_web_prospecto" not in cols:
+        try:
+            cur.execute("ALTER TABLE prospectos_cazador ADD COLUMN contexto_web_prospecto TEXT DEFAULT ''")
         except Exception:
             pass
 
@@ -334,6 +341,16 @@ def inicializar_tablas_ecosistema():
         cur.execute("ALTER TABLE perfiles_nicho ADD COLUMN zonas_objetivo TEXT DEFAULT 'CDMX y Area Metropolitana'")
     if "flujo_continuo_activo" not in cols_nicho:
         cur.execute("ALTER TABLE perfiles_nicho ADD COLUMN flujo_continuo_activo INTEGER DEFAULT 1")
+    if "dossier_pdf_path" not in cols_nicho:
+        try:
+            cur.execute("ALTER TABLE perfiles_nicho ADD COLUMN dossier_pdf_path TEXT DEFAULT ''")
+        except Exception:
+            pass
+    if "dossier_pdf_nombre" not in cols_nicho:
+        try:
+            cur.execute("ALTER TABLE perfiles_nicho ADD COLUMN dossier_pdf_nombre TEXT DEFAULT ''")
+        except Exception:
+            pass
     cur.execute("""
         UPDATE perfiles_nicho
         SET modelo_negocio = 'DISTRIBUIDOR_B2B'
@@ -1595,7 +1612,9 @@ def obtener_nicho_bd(cliente_id: str = "mallas_tlaxcalli") -> dict:
                municipios_json, protegido, activo, fecha_creacion,
                COALESCE(modelo_negocio, 'DISTRIBUIDOR_B2B'), COALESCE(diagnostico_ia, '{}'),
                COALESCE(zonas_objetivo, 'CDMX y Area Metropolitana'),
-               COALESCE(flujo_continuo_activo, 1)
+               COALESCE(flujo_continuo_activo, 1),
+               COALESCE(dossier_pdf_path, ''),
+               COALESCE(dossier_pdf_nombre, '')
         FROM perfiles_nicho
         WHERE LOWER(cliente_id) = LOWER(?)
         LIMIT 1
@@ -1609,7 +1628,9 @@ def obtener_nicho_bd(cliente_id: str = "mallas_tlaxcalli") -> dict:
                    municipios_json, protegido, activo, fecha_creacion,
                    COALESCE(modelo_negocio, 'DISTRIBUIDOR_B2B'), COALESCE(diagnostico_ia, '{}'),
                    COALESCE(zonas_objetivo, 'CDMX y Area Metropolitana'),
-                   COALESCE(flujo_continuo_activo, 1)
+                   COALESCE(flujo_continuo_activo, 1),
+                   COALESCE(dossier_pdf_path, ''),
+                   COALESCE(dossier_pdf_nombre, '')
             FROM perfiles_nicho
             WHERE cliente_id = 'mallas_tlaxcalli'
             LIMIT 1
@@ -1633,6 +1654,8 @@ def obtener_nicho_bd(cliente_id: str = "mallas_tlaxcalli") -> dict:
             "diagnostico_ia": {},
             "zonas_objetivo": "CDMX y Area Metropolitana",
             "flujo_continuo_activo": 1,
+            "dossier_pdf_path": "",
+            "dossier_pdf_nombre": "",
         }
     try:
         munis = json.loads(row[10] or "[]")
@@ -1643,6 +1666,11 @@ def obtener_nicho_bd(cliente_id: str = "mallas_tlaxcalli") -> dict:
     except Exception:
         diag_obj = {}
     es_tlax = (str(row[0]).lower() == "mallas_tlaxcalli")
+    d_path = str(row[18] or "").strip() if len(row) > 18 else ""
+    d_nom = str(row[19] or "").strip() if len(row) > 19 else ""
+    if d_path and not os.path.isfile(d_path):
+        d_path = ""
+        d_nom = ""
     return {
         "cliente_id": row[0],
         "nombre_negocio": row[1],
@@ -1662,6 +1690,8 @@ def obtener_nicho_bd(cliente_id: str = "mallas_tlaxcalli") -> dict:
         "diagnostico_ia": diag_obj,
         "zonas_objetivo": row[16] if len(row) > 16 and row[16] else "CDMX y Area Metropolitana",
         "flujo_continuo_activo": int(row[17]) if len(row) > 17 and row[17] is not None else 1,
+        "dossier_pdf_path": "" if es_tlax else d_path,
+        "dossier_pdf_nombre": "" if es_tlax else d_nom,
     }
 
 
@@ -1811,7 +1841,9 @@ def obtener_nicho_por_email(email_raw: str) -> dict | None:
                fecha_creacion, COALESCE(owner_email, ''),
                COALESCE(modelo_negocio, 'DISTRIBUIDOR_B2B'), COALESCE(diagnostico_ia, '{}'),
                COALESCE(zonas_objetivo, 'CDMX y Area Metropolitana'),
-               COALESCE(flujo_continuo_activo, 1)
+               COALESCE(flujo_continuo_activo, 1),
+               COALESCE(dossier_pdf_path, ''),
+               COALESCE(dossier_pdf_nombre, '')
         FROM perfiles_nicho
         WHERE LOWER(TRIM(COALESCE(owner_email, ''))) = ?
           AND LOWER(cliente_id) != 'mallas_tlaxcalli'
@@ -1828,6 +1860,11 @@ def obtener_nicho_por_email(email_raw: str) -> dict | None:
         diag_obj = json.loads(row[14] or "{}") if isinstance(row[14], str) else (row[14] or {})
     except Exception:
         diag_obj = {}
+    d_path = str(row[17] or "").strip() if len(row) > 17 else ""
+    d_nom = str(row[18] or "").strip() if len(row) > 18 else ""
+    if d_path and not os.path.isfile(d_path):
+        d_path = ""
+        d_nom = ""
     return {
         "cliente_id": cid,
         "nombre_negocio": row[1],
@@ -1846,6 +1883,8 @@ def obtener_nicho_por_email(email_raw: str) -> dict | None:
         "diagnostico_ia": diag_obj,
         "zonas_objetivo": row[15] if len(row) > 15 and row[15] else "CDMX y Area Metropolitana",
         "flujo_continuo_activo": int(row[16]) if len(row) > 16 and row[16] is not None else 1,
+        "dossier_pdf_path": d_path,
+        "dossier_pdf_nombre": d_nom,
         "es_mallas": False,
         "tiene_perfil": True,
         "total_prospectos": m_info.get("total_prospectos", 0),
@@ -2634,8 +2673,28 @@ def transcribir_audio_gemini(audio_b64: str, mimetype: str = "audio/ogg") -> str
     return ""
 
 
+SESIONES_DOSSIER_ENVIADO = set()
+
+
+def _detectar_solicitud_dossier_o_correo_b2b(mensaje_usuario: str, texto_ia: str) -> bool:
+    """Detecta si el prospecto B2B solicitó presentación/portafolio/dossier o proporcionó su correo corporativo."""
+    if "[ENVIAR_DOSSIER_PDF]" in str(texto_ia or ""):
+        return True
+    msg_raw = str(mensaje_usuario or "")
+    if re.search(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}", msg_raw):
+        return True
+    msg_low = motor_m1.quitar_acentos(msg_raw)
+    disparadores_dossier = (
+        "presentacion", "portafolio", "dossier", "brochure", "catalogo",
+        "ficha tecnica", "curriculum", "carta presentacion", "carta de presentacion",
+        "mandame info", "enviame info", "comparteme info", "mandalo por correo",
+        "mandamelo", "enviamelo", "pdf", "propuesta comercial",
+    )
+    return any(d in msg_low for d in disparadores_dossier)
+
+
 def _buscar_contexto_frente_prospecto(session_id: str, cid: str) -> tuple[str, str]:
-    """Devuelve (frente_nombre, angulo_contacto) si el prospecto tiene frente asignado y cid != mallas_tlaxcalli."""
+    """Devuelve (frente_nombre, angulo_contacto_enriquecido) si el prospecto tiene frente o contexto web y cid != mallas_tlaxcalli."""
     if not cid or cid == "mallas_tlaxcalli":
         return "", ""
     digs = re.sub(r"\D", "", str(session_id or ""))
@@ -2646,7 +2705,7 @@ def _buscar_contexto_frente_prospecto(session_id: str, cid: str) -> tuple[str, s
         conn = sqlite3.connect(DB_PATH)
         cur = conn.cursor()
         cur.execute("""
-            SELECT COALESCE(frente_nombre, ''), COALESCE(angulo_contacto, '')
+            SELECT COALESCE(frente_nombre, ''), COALESCE(angulo_contacto, ''), COALESCE(contexto_web_prospecto, '')
             FROM prospectos_cazador
             WHERE LOWER(COALESCE(id_cliente_agencia, '')) = LOWER(?)
               AND telefono LIKE ?
@@ -2655,7 +2714,12 @@ def _buscar_contexto_frente_prospecto(session_id: str, cid: str) -> tuple[str, s
         row = cur.fetchone()
         conn.close()
         if row:
-            return str(row[0] or "").strip(), str(row[1] or "").strip()
+            fn = str(row[0] or "").strip()
+            ang = str(row[1] or "").strip()
+            ctx_w = str(row[2] or "").strip()
+            if ctx_w and ctx_w != "[SIN_DATOS]":
+                ang = f"{ang} | Contexto del sitio web del prospecto: {ctx_w}".strip(" |")
+            return fn, ang
     except Exception:
         pass
     return "", ""
@@ -2797,12 +2861,20 @@ def construir_system_prompt_nicho(nicho: dict, historial: list, frente_nombre: s
         return base + bloque_frente if bloque_frente else base
 
     # MOTOR DE PERSUASIÓN CONSULTIVA Y MANEJO DE OBJECIONES B2B (SERVICIOS_B2B y DISTRIBUIDOR_B2B != mallas_tlaxcalli)
+    tiene_dossier = bool(nicho.get("dossier_pdf_path") and os.path.isfile(str(nicho.get("dossier_pdf_path"))))
+    nombre_dossier = str(nicho.get("dossier_pdf_nombre") or f"Dossier_{nombre_negocio}.pdf").strip()
+    regla_dossier_prompt = (
+        f"   - **ENTREGA AUTOMÁTICA DE DOSSIER PDF (`{nombre_dossier}`):** Contamos con el Dossier Corporativo oficial en PDF listo para enviarse en automático por este chat. Cuando el prospecto pida presentación, portafolio, catálogo técnico o nos comparta su correo corporativo, confírmale que le adjuntas el Dossier PDF aquí mismo en WhatsApp (además de registrar su correo si lo dio), haz tu pregunta filtro de especialidad y añade al final `[ENVIAR_DOSSIER_PDF]`.\n"
+        if tiene_dossier
+        else ""
+    )
     reglas_persuasion_b2b = (
         f"\n\n## PROTOCOLO EJECUTIVO DE PERSUASIÓN Y MANEJO DE OBJECIONES B2B ({nombre_negocio.upper()})\n"
         f"1. **FORMATO EJECUTIVO ESTRICTO (MÁXIMO 3 LÍNEAS):** Habla de tú a tú con directores de proyectos, arquitectos, residentes de obra, gerentes de planta o administradores médicos. Tono de **ingeniera / consultora comercial senior**: sobrio, técnico, directo y respetuoso del tiempo del interlocutor. **Cero emojis excesivos** (máximo 1 discreto o ninguno; cero signos repetidos ni frases de vendedor insistente).\n"
         f"2. **REENCUADRE INTELIGENTE DE OBJECIONES B2B:**\n"
         f"   - **Si dicen 'ya tenemos proveedor' / 'ya trabajamos con alguien':** Valida su relación actual sin confrontar y reencuadra posicionando a **{nombre_negocio}** como **aliado técnico homologado de respaldo (segunda fuente)** para picos de obra, proyectos urgentes, entregas fuera de plaza o comparativas técnicas de presupuesto. Cierra con 1 pregunta breve sobre qué tipo de obra o requerimiento traen activo.\n"
-        f"   - **Si dicen 'mándalo por correo' / 'envíame información o presentación al mail':** Acepta con gusto, **pídele su correo electrónico** y en ese mismo mensaje **haz 1 pregunta filtro de especialidad/alcance** (ej. tipo de proyecto, metraje aproximado o especialidad que suelen requerir) para enviarle el dossier técnico exacto y mantener abierta la conversación en WhatsApp.\n"
+        f"   - **Si dicen 'mándalo por correo' / 'envíame información o presentación al mail':** Acepta con gusto, **pídele su correo electrónico** (o confírmalo si ya lo dio) y en ese mismo mensaje **haz 1 pregunta filtro de especialidad/alcance** (ej. tipo de proyecto, metraje aproximado o especialidad que suelen requerir) para enfocar la propuesta y mantener abierta la conversación en WhatsApp.\n"
+        f"{regla_dossier_prompt}"
         f"   - **Si dicen 'ahorita no tenemos proyecto / más adelante':** Agradece con altura ejecutiva y propón una breve llamada/revisión de 10 minutos o el envío de la ficha técnica para quedar registrados en su padrón de proveedores antes de su siguiente licitación.\n"
         f"3. **CIERRE POR MICRO-COMPROMISO (LEVANTAMIENTO TÉCNICO O REVISIÓN DE 10 MIN):**\n"
         f"   - No intentes vender en frío proyectos complejos por texto. Guía cada interacción a agendar un **levantamiento técnico sin costo en sitio** o una **revisión rápida de planos / requerimientos de 10 minutos**.\n"
@@ -2900,7 +2972,13 @@ def llamar_pool_ia_real(session_id: str, mensaje_usuario: str, incluir_voz: bool
                             pedido_confirmado = False
 
                     texto_limpio = re.sub(r"\[PEDIDO_CERRADO:\{.*?\}\]", "", texto_ia, flags=re.S)
-                    texto_limpio = texto_limpio.replace("[ENVIAR_FOTOS_PRODUCTO]", "").replace("``", "").strip()
+                    texto_limpio = (
+                        texto_limpio
+                        .replace("[ENVIAR_FOTOS_PRODUCTO]", "")
+                        .replace("[ENVIAR_DOSSIER_PDF]", "")
+                        .replace("``", "")
+                        .strip()
+                    )
                     if re.search(r"no puedo (mandar|enviar|grabar) (audio|nota|voz)", texto_limpio, flags=re.I):
                         if cid == "mallas_tlaxcalli":
                             texto_limpio = "¡Claro que sí! Mire, el paquete completo con las dos mallas calibre 14 y el balero alemán está en $1,900, pero si lo aparta hoy le queda en $1,713 con envío gratis y paga al recibir. ¿Se lo aparto?"
@@ -2920,6 +2998,24 @@ def llamar_pool_ia_real(session_id: str, mensaje_usuario: str, incluir_voz: bool
                     }
                     if ficha_tecnica_dueno:
                         resultado["ficha_tecnica_dueno"] = ficha_tecnica_dueno
+
+                    # Entrega automática de Dossier PDF en WhatsApp (solo B2B != mallas_tlaxcalli)
+                    if cid != "mallas_tlaxcalli" and modelo_neg_actual in ("SERVICIOS_B2B", "DISTRIBUIDOR_B2B"):
+                        ruta_dossier = str(nicho.get("dossier_pdf_path") or "").strip()
+                        if ruta_dossier and os.path.isfile(ruta_dossier):
+                            debe_adjuntar_pdf = _detectar_solicitud_dossier_o_correo_b2b(mensaje_usuario, texto_ia)
+                            tiene_correo_usr = bool(re.search(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}", str(mensaje_usuario or "")))
+                            clave_envio_pdf = f"{cid}::{session_id}"
+                            if debe_adjuntar_pdf and (clave_envio_pdf not in SESIONES_DOSSIER_ENVIADO or tiene_correo_usr or "[ENVIAR_DOSSIER_PDF]" in texto_ia):
+                                SESIONES_DOSSIER_ENVIADO.add(clave_envio_pdf)
+                                nom_archivo_pdf = str(nicho.get("dossier_pdf_nombre") or f"Dossier_{nicho.get('nombre_negocio', cid)}.pdf").strip()
+                                if not nom_archivo_pdf.lower().endswith(".pdf"):
+                                    nom_archivo_pdf += ".pdf"
+                                resultado["documento_pdf"] = {
+                                    "ruta_local": ruta_dossier,
+                                    "nombre_archivo": nom_archivo_pdf,
+                                    "caption": f"📄 *{nicho.get('nombre_negocio', 'Dossier Corporativo')}* — Carta Presentación y Portafolio Técnico.",
+                                }
 
                     if incluir_voz:
                         voz_res = generar_nota_voz_femenina_wav(texto_limpio)
@@ -3151,6 +3247,138 @@ Devuelve contenido comercial atractivo, persuasivo y natural dividido con estos 
 COLA_MENSAJES_PAOLA = []
 
 
+def _extraer_correos_corporativos_html(html_raw: str) -> list[str]:
+    if not html_raw:
+        return []
+    encontrados = []
+    dominios_ignorar = ("sentry.io", "wixpress.com", "example.com", "domain.com", "wordpress.org", "schema.org", "w3.org")
+    ext_ignorar = (".png", ".jpg", ".jpeg", ".webp", ".svg", ".gif", ".css", ".js")
+    for m in re.findall(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}", str(html_raw)):
+        em = m.strip().lower().rstrip(".")
+        if len(em) > 64 or any(em.endswith(ext) for ext in ext_ignorar) or any(d in em for d in dominios_ignorar):
+            continue
+        if em not in encontrados:
+            encontrados.append(em)
+    return encontrados[:3]
+
+
+def _pre_enriquecer_sitio_web_prospecto(pid: int, cid: str) -> dict:
+    """
+    Para tenants B2B != mallas_tlaxcalli: si el prospecto tiene `sitio_web` y `contexto_web_prospecto` está vacío,
+    consulta su página principal (timeout 6s, anti-SSRF), resume su especialidad/giro exacto y correo visible en 1 línea,
+    y lo persiste en `prospectos_cazador.contexto_web_prospecto`.
+    """
+    if not cid or cid == "mallas_tlaxcalli" or not pid or int(pid) <= 0:
+        return {"resumen": "", "especialidad": "", "correo": ""}
+
+    sitio_web = ""
+    ctx_actual = ""
+    try:
+        conn = sqlite3.connect(DB_PATH)
+        cur = conn.cursor()
+        cur.execute(
+            "SELECT COALESCE(sitio_web, ''), COALESCE(contexto_web_prospecto, '') FROM prospectos_cazador WHERE id = ? AND LOWER(COALESCE(id_cliente_agencia, '')) = LOWER(?) LIMIT 1",
+            (int(pid), cid),
+        )
+        row = cur.fetchone()
+        conn.close()
+        if row:
+            sitio_web = str(row[0] or "").strip()
+            ctx_actual = str(row[1] or "").strip()
+    except Exception:
+        return {"resumen": "", "especialidad": "", "correo": ""}
+
+    def _parse_ctx_guardado(raw_ctx: str) -> dict:
+        if not raw_ctx or raw_ctx == "[SIN_DATOS]":
+            return {"resumen": "", "especialidad": "", "correo": ""}
+        esp = raw_ctx
+        cor = ""
+        if "| Correo:" in raw_ctx:
+            partes = raw_ctx.split("| Correo:", 1)
+            esp = partes[0].replace("Especialidad:", "").strip()
+            cor = partes[1].strip()
+        else:
+            esp = raw_ctx.replace("Especialidad:", "").strip()
+        return {"resumen": raw_ctx, "especialidad": esp[:90], "correo": cor[:64]}
+
+    if ctx_actual:
+        return _parse_ctx_guardado(ctx_actual)
+
+    if not sitio_web or any(red in sitio_web.lower() for red in ("facebook.com", "instagram.com", "wa.me", "tiktok.com")):
+        return {"resumen": "", "especialidad": "", "correo": ""}
+
+    es_segura, url_norm, _ = _validar_url_ssrf_segura(sitio_web)
+    if not es_segura:
+        try:
+            conn = sqlite3.connect(DB_PATH)
+            conn.execute("UPDATE prospectos_cazador SET contexto_web_prospecto = '[SIN_DATOS]' WHERE id = ?", (int(pid),))
+            conn.commit()
+            conn.close()
+        except Exception:
+            pass
+        return {"resumen": "", "especialidad": "", "correo": ""}
+
+    resumen_guardar = "[SIN_DATOS]"
+    try:
+        opener = urllib.request.build_opener(
+            urllib.request.HTTPSHandler(context=SSL_CTX),
+            _SafeRedirectHandler(),
+        )
+        req = urllib.request.Request(
+            url_norm,
+            headers={
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36",
+                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                "Accept-Language": "es-MX,es;q=0.9,en;q=0.8",
+            },
+        )
+        with opener.open(req, timeout=6.0) as resp:
+            final_u = resp.geturl() or url_norm
+            seg_fin, _, _ = _validar_url_ssrf_segura(final_u)
+            if seg_fin:
+                html_raw = _leer_respuesta_html_segura(resp, 220 * 1024)
+                info = _limpiar_html_a_texto_estructurado(html_raw)
+                correos = _extraer_correos_corporativos_html(html_raw)
+                correo_principal = correos[0] if correos else ""
+
+                frases_ruido = ("inicio", "home", "welcome", "contacto", "menu", "cookie", "nosotros", "quienes somos", "aviso de privacidad")
+                heads_ok = [
+                    h.strip(" -|•:") for h in (info.get("headings") or [])
+                    if 6 <= len(h.strip()) <= 70 and not any(b in h.lower() for b in frases_ruido)
+                ]
+                meta_txt = re.sub(r"\s+", " ", str(info.get("meta_desc") or "")).strip()
+                title_txt = re.sub(r"\s+", " ", str(info.get("title") or "")).split("|")[0].split("–")[0].strip()
+
+                esp_bruta = (
+                    " / ".join(heads_ok[:2])
+                    if heads_ok
+                    else (meta_txt[:85] if len(meta_txt) >= 15 else title_txt[:80])
+                ).strip(" .,;:-")
+
+                if esp_bruta or correo_principal:
+                    partes_res = []
+                    if esp_bruta:
+                        partes_res.append(f"Especialidad: {esp_bruta[:85]}")
+                    if correo_principal:
+                        partes_res.append(f"Correo: {correo_principal}")
+                    resumen_guardar = " | ".join(partes_res)[:220]
+    except Exception:
+        resumen_guardar = "[SIN_DATOS]"
+
+    try:
+        conn = sqlite3.connect(DB_PATH)
+        conn.execute(
+            "UPDATE prospectos_cazador SET contexto_web_prospecto = ? WHERE id = ? AND LOWER(COALESCE(id_cliente_agencia, '')) = LOWER(?)",
+            (resumen_guardar, int(pid), cid),
+        )
+        conn.commit()
+        conn.close()
+    except Exception:
+        pass
+
+    return _parse_ctx_guardado(resumen_guardar)
+
+
 def _normalizar_municipio_es(mun_raw: str) -> str:
     txt = re.sub(r"\s+", " ", (mun_raw or "").strip())
     if not txt:
@@ -3209,29 +3437,36 @@ def _mensaje_saliente_prospecto(pid: int, nombre: str, municipio: str, cliente_i
     oferta = str(angulo_contacto or "").strip() or especialidad_base
     ctx_frente = motor_m1.quitar_acentos(f"{frente_nombre} {angulo_contacto} {nicho.get('giro_objetivo', '')}")
 
+    # Pre-enriquecimiento hiper-personalizado desde sitio_web del prospecto (solo cid != mallas_tlaxcalli)
+    web_ctx = _pre_enriquecer_sitio_web_prospecto(pid, cid)
+    esp_web = web_ctx.get("especialidad", "")
+    correo_web = web_ctx.get("correo", "")
+    guiño_web = f" Vimos su trayectoria en *{esp_web[:65]}*." if esp_web else ""
+    nota_correo_web = f" (también podemos enviar dossier a {correo_web})" if correo_web else ""
+
     # 1. Frente Despachos de Arquitectura, Urbanismo, Constructoras y Contratistas -> Alianza técnica llave en mano
     if any(k in ctx_frente for k in ("arquitect", "urbanismo", "constructor", "contratista", "obra", "desarrollador", "inmobiliari", "ingenier")):
         aperturas_obra = [
-            f"{saludo_hora}. Le escribe {agente}, del área de proyectos de *{nom_emp}*. Buscamos sumar capacidad técnica llave en mano con {ref_negocio} en *{mun}* ({especialidad_base[:95]}). ¿Con quién podríamos revisar requerimientos de sus obras activas o quedar en su padrón de proveedores?",
-            f"Qué tal, {saludo_hora.lower()}. Soy {agente} de *{nom_emp}*; apoyamos a despachos y constructoras en *{mun}* como brazo técnico de respaldo en obra ({especialidad_base[:95]}). ¿Tienen algún proyecto en etapa de cotización donde podamos apoyarles con levantamiento sin costo?",
-            f"{saludo_hora}, un gusto saludar al equipo de {ref_negocio}. Le contacta {agente} de *{nom_emp}* para proponerles alianza técnica en proyectos dentro de *{mun}* ({especialidad_base[:95]}). ¿Les parece bien una breve revisión de requerimientos de 10 minutos esta semana?",
+            f"{saludo_hora}. Le escribe {agente}, del área de proyectos de *{nom_emp}*.{guiño_web} Buscamos sumar capacidad técnica llave en mano con {ref_negocio} en *{mun}* ({especialidad_base[:85]}). ¿Con quién podríamos revisar requerimientos de obra o compartir nuestro dossier{nota_correo_web}?",
+            f"Qué tal, {saludo_hora.lower()}. Soy {agente} de *{nom_emp}*;{guiño_web} apoyamos a despachos y constructoras en *{mun}* como brazo técnico de respaldo en obra ({especialidad_base[:85]}). ¿Tienen algún proyecto en cotización donde podamos apoyarles con levantamiento sin costo?",
+            f"{saludo_hora}, un gusto saludar al equipo de {ref_negocio}.{guiño_web} Le contacta {agente} de *{nom_emp}* para proponerles alianza técnica en proyectos dentro de *{mun}* ({especialidad_base[:85]}). ¿Les parece bien una revisión de requerimientos de 10 minutos esta semana?",
         ]
         return aperturas_obra[pid % len(aperturas_obra)]
 
     # 2. Frente Bodegas, Naves Industriales, Logística, Clínicas y Sector Salud -> Continuidad operativa y seguridad
     if any(k in ctx_frente for k in ("bodega", "nave", "parque industrial", "logistic", "distribucion", "cedis", "clinic", "hospital", "laboratorio", "salud", "medic")):
         aperturas_continuidad = [
-            f"{saludo_hora}. Le saluda {agente} de *{nom_emp}*. Apoyamos a instalaciones críticas y centros operativos en *{mun}* a blindar su continuidad operativa y seguridad perimetral ({especialidad_base[:95]}). ¿Podemos agendar un levantamiento técnico sin costo en {ref_negocio}?",
-            f"Qué tal, {saludo_hora.lower()}. Soy {agente}, consultora técnica de *{nom_emp}*. Atendemos plantas, bodegas y clínicas en *{mun}* sin detener su operación diaria ({especialidad_base[:95]}). ¿Con quién podríamos coordinar un diagnóstico técnico de 10 minutos para {ref_negocio}?",
-            f"{saludo_hora}, cordial saludo a {ref_negocio}. Le escribe {agente} de *{nom_emp}*; esta semana nuestro equipo de ingeniería está programando diagnósticos preventivos en *{mun}* ({especialidad_base[:95]}). ¿Tienen algún requerimiento próximo que podamos evaluar sin compromiso?",
+            f"{saludo_hora}. Le saluda {agente} de *{nom_emp}*.{guiño_web} Apoyamos a instalaciones críticas y centros operativos en *{mun}* a blindar su continuidad operativa y seguridad perimetral ({especialidad_base[:85]}). ¿Podemos agendar un levantamiento técnico sin costo en {ref_negocio}?",
+            f"Qué tal, {saludo_hora.lower()}. Soy {agente}, consultora técnica de *{nom_emp}*.{guiño_web} Atendemos plantas, bodegas y clínicas en *{mun}* sin detener su operación diaria ({especialidad_base[:85]}). ¿Con quién podríamos coordinar un diagnóstico técnico de 10 minutos{nota_correo_web}?",
+            f"{saludo_hora}, cordial saludo a {ref_negocio}.{guiño_web} Le escribe {agente} de *{nom_emp}*; nuestro equipo de ingeniería está programando diagnósticos preventivos en *{mun}* ({especialidad_base[:85]}). ¿Tienen algún requerimiento próximo que podamos evaluar sin compromiso?",
         ]
         return aperturas_continuidad[pid % len(aperturas_continuidad)]
 
     # 3. Frente Corporativo / B2B General Consultivo
     aperturas_b2b = [
-        f"{saludo_hora}. Le escribe {agente}, del área de proyectos B2B de *{nom_emp}*. Atendemos empresas en *{mun}* con {oferta[:110]} para {ref_negocio}. ¿Podríamos agendar una revisión técnica de 10 minutos o levantamiento sin costo?",
-        f"Qué tal, {saludo_hora.lower()}. Soy {agente} de *{nom_emp}*; apoyamos a organizaciones como {ref_negocio} en *{mun}* mediante {oferta[:110]}. ¿Con quién podríamos validar si tienen algún proyecto o requerimiento activo este mes?",
-        f"{saludo_hora}, gusto en saludarle. Le contacta {agente} de *{nom_emp}* para ponernos a disposición de {ref_negocio} en *{mun}* ({oferta[:110]}). ¿Le comparto nuestra ficha ejecutiva o coordinamos un diagnóstico breve sin compromiso?",
+        f"{saludo_hora}. Le escribe {agente}, del área de proyectos B2B de *{nom_emp}*.{guiño_web} Atendemos empresas en *{mun}* con {oferta[:95]} para {ref_negocio}. ¿Podríamos agendar una revisión técnica de 10 minutos o compartirles nuestro dossier{nota_correo_web}?",
+        f"Qué tal, {saludo_hora.lower()}. Soy {agente} de *{nom_emp}*;{guiño_web} apoyamos a organizaciones como {ref_negocio} en *{mun}* mediante {oferta[:95]}. ¿Con quién podríamos validar si tienen algún proyecto o requerimiento activo este mes?",
+        f"{saludo_hora}, gusto en saludarle. Le contacta {agente} de *{nom_emp}* para ponernos a disposición de {ref_negocio} en *{mun}*.{guiño_web} ¿Le comparto nuestro dossier corporativo en PDF por este medio o coordinamos un diagnóstico breve?",
     ]
     return aperturas_b2b[pid % len(aperturas_b2b)]
 
@@ -5227,30 +5462,156 @@ class PublicSafeHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         length = int(self.headers.get("Content-Length", 0))
-        raw = self.rfile.read(length).decode("utf-8", errors="ignore") if length > 0 else "{}"
+        raw_bytes = self.rfile.read(length) if length > 0 else b""
+        content_type_hdr = str(self.headers.get("Content-Type") or "")
+        clean_path = self.path.split("?", 1)[0]
+        qs_url = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+
+        if clean_path == "/api/nicho/dossier-pdf":
+            email_req = (qs_url.get("email", [""])[0] or qs_url.get("owner_email", [""])[0] or "").strip().lower()
+            cid_req = (qs_url.get("cliente_id", [""])[0] or "").strip()
+            accion_req = "subir"
+            nombre_archivo = "Dossier_Corporativo.pdf"
+            pdf_bytes = b""
+
+            if "multipart/form-data" in content_type_hdr.lower():
+                try:
+                    from email.parser import BytesParser
+                    from email.policy import default as email_default_policy
+                    hdr_block = f"Content-Type: {content_type_hdr}\r\nMIME-Version: 1.0\r\n\r\n".encode("utf-8")
+                    msg_mp = BytesParser(policy=email_default_policy).parsebytes(hdr_block + raw_bytes)
+                    for part in msg_mp.iter_parts():
+                        cdisp = str(part.get("Content-Disposition") or "")
+                        fname_p = part.get_filename()
+                        m_name = re.search(r'name="([^"]+)"', cdisp)
+                        field_name = m_name.group(1) if m_name else ""
+                        payload_p = part.get_payload(decode=True) or b""
+                        if fname_p or field_name in ("file", "dossier", "pdf"):
+                            if payload_p:
+                                pdf_bytes = payload_p
+                            if fname_p:
+                                nombre_archivo = fname_p
+                        else:
+                            val_txt = payload_p.decode("utf-8", errors="ignore").strip()
+                            if field_name in ("owner_email", "email") and val_txt:
+                                email_req = val_txt.lower()
+                            elif field_name == "cliente_id" and val_txt:
+                                cid_req = val_txt
+                            elif field_name == "accion" and val_txt:
+                                accion_req = val_txt.lower()
+                            elif field_name == "nombre_archivo" and val_txt:
+                                nombre_archivo = val_txt
+                except Exception as e_mp:
+                    self._send_json({"ok": False, "error": f"Error leyendo multipart PDF: {e_mp}"}, status=400)
+                    return
+            else:
+                try:
+                    body_json = json.loads(raw_bytes.decode("utf-8", errors="ignore") or "{}")
+                except Exception:
+                    body_json = {}
+                email_req = str(body_json.get("owner_email") or body_json.get("email") or email_req).strip().lower()
+                cid_req = str(body_json.get("cliente_id") or cid_req).strip()
+                accion_req = str(body_json.get("accion") or "subir").strip().lower()
+                nombre_archivo = str(body_json.get("nombre_archivo") or body_json.get("filename") or nombre_archivo).strip()
+                b64_str = str(body_json.get("base64") or body_json.get("pdf_base64") or "").strip()
+                if b64_str:
+                    if "," in b64_str:
+                        b64_str = b64_str.split(",", 1)[1]
+                    try:
+                        pdf_bytes = base64.b64decode(b64_str)
+                    except Exception:
+                        self._send_json({"ok": False, "error": "El contenido Base64 del PDF no es válido."}, status=400)
+                        return
+
+            cid, nicho_ctx, es_mallas = resolver_contexto_tenant_request(email_req, cid_req)
+            if not cid or not nicho_ctx:
+                self._send_json({"ok": False, "error": "Primero configura tu negocio en 01 • IDEA."}, status=400)
+                return
+            if es_mallas or cid == "mallas_tlaxcalli":
+                self._send_json({"ok": False, "error": "El tenant mallas_tlaxcalli está protegido en Fast-Path Legacy."}, status=403)
+                return
+
+            if accion_req == "eliminar":
+                ruta_previa = str(nicho_ctx.get("dossier_pdf_path") or "").strip()
+                if ruta_previa and os.path.isfile(ruta_previa) and os.path.abspath(ruta_previa).startswith(os.path.abspath(DOSSIERS_DIR)):
+                    try:
+                        os.remove(ruta_previa)
+                    except Exception:
+                        pass
+                conn = sqlite3.connect(DB_PATH)
+                conn.execute(
+                    "UPDATE perfiles_nicho SET dossier_pdf_path = '', dossier_pdf_nombre = '' WHERE LOWER(cliente_id) = LOWER(?) AND protegido = 0",
+                    (cid,),
+                )
+                conn.commit()
+                conn.close()
+                self._send_json({"ok": True, "cliente_id": cid, "dossier_pdf_nombre": "", "nicho": obtener_nicho_bd(cid)})
+                return
+
+            if not pdf_bytes:
+                self._send_json({"ok": False, "error": "No se recibió ningún archivo PDF."}, status=400)
+                return
+            if len(pdf_bytes) > 5 * 1024 * 1024:
+                self._send_json({"ok": False, "error": "El PDF excede el tamaño máximo permitido (5 MB)."}, status=400)
+                return
+            if not pdf_bytes.lstrip()[:5].startswith(b"%PDF"):
+                self._send_json({"ok": False, "error": "Archivo rechazado: no tiene cabecera válida %PDF."}, status=400)
+                return
+
+            safe_display = re.sub(r"[^a-zA-Z0-9._\-\sáéíóúÁÉÍÓÚñÑ]", "", os.path.basename(nombre_archivo)).strip() or f"Dossier_{cid}.pdf"
+            if not safe_display.lower().endswith(".pdf"):
+                safe_display += ".pdf"
+            safe_display = safe_display[:90]
+
+            os.makedirs(DOSSIERS_DIR, exist_ok=True)
+            destino_pdf = os.path.join(DOSSIERS_DIR, f"{motor_m1.normalizar_cliente_id(cid)}.pdf")
+            with open(destino_pdf, "wb") as fp_out:
+                fp_out.write(pdf_bytes)
+
+            conn = sqlite3.connect(DB_PATH)
+            conn.execute(
+                "UPDATE perfiles_nicho SET dossier_pdf_path = ?, dossier_pdf_nombre = ? WHERE LOWER(cliente_id) = LOWER(?) AND protegido = 0",
+                (destino_pdf, safe_display, cid),
+            )
+            conn.commit()
+            conn.close()
+
+            self._send_json({
+                "ok": True,
+                "cliente_id": cid,
+                "dossier_pdf_nombre": safe_display,
+                "dossier_pdf_path": destino_pdf,
+                "size_bytes": len(pdf_bytes),
+                "nicho": obtener_nicho_bd(cid),
+            })
+            return
+
+        raw = raw_bytes.decode("utf-8", errors="ignore") if length > 0 else "{}"
         try:
-            clean_raw = raw.replace('\\"', '"').replace('\\:', ':').replace('\\,', ',')
-            data = json.loads(clean_raw) if clean_raw.strip() else {}
+            data = json.loads(raw) if raw.strip() else {}
             if not isinstance(data, dict):
                 data = {"descripcion_idea": str(data)}
         except Exception:
-            qs_body = urllib.parse.parse_qs(raw)
-            if qs_body:
-                data = {k: v[0] for k, v in qs_body.items() if v}
-            else:
-                m_desc = re.search(r"descripcion_idea\s*[\\:]*[:=]\s*(.+?)(?:[,}]|$)", raw)
-                m_cli = re.search(r"cliente_objetivo_tipo\s*[\\:]*[:=]\s*(.+?)(?:[,}]|$)", raw)
-                m_mod = re.search(r"modalidad_entrega\s*[\\:]*[:=]\s*(.+?)(?:[,}]|$)", raw)
-                m_vol = re.search(r"volumen_compra\s*[\\:]*[:=]\s*(.+?)(?:[,}]|$)", raw)
-                data = {
-                    "descripcion_idea": re.sub(r'^[\\"\s]+|[\\"\s]+$', '', m_desc.group(1)) if m_desc else raw.strip(),
-                    "cliente_objetivo_tipo": re.sub(r'^[\\"\s]+|[\\"\s]+$', '', m_cli.group(1)) if m_cli else "",
-                    "modalidad_entrega": re.sub(r'^[\\"\s]+|[\\"\s]+$', '', m_mod.group(1)) if m_mod else "",
-                    "volumen_compra": re.sub(r'^[\\"\s]+|[\\"\s]+$', '', m_vol.group(1)) if m_vol else ""
-                }
-
-        clean_path = self.path.split("?", 1)[0]
-        qs_url = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            try:
+                clean_raw = raw.replace('\\"', '"').replace('\\:', ':').replace('\\,', ',')
+                data = json.loads(clean_raw) if clean_raw.strip() else {}
+                if not isinstance(data, dict):
+                    data = {"descripcion_idea": str(data)}
+            except Exception:
+                qs_body = urllib.parse.parse_qs(raw)
+                if qs_body:
+                    data = {k: v[0] for k, v in qs_body.items() if v}
+                else:
+                    m_desc = re.search(r"descripcion_idea\s*[\\:]*[:=]\s*(.+?)(?:[,}]|$)", raw)
+                    m_cli = re.search(r"cliente_objetivo_tipo\s*[\\:]*[:=]\s*(.+?)(?:[,}]|$)", raw)
+                    m_mod = re.search(r"modalidad_entrega\s*[\\:]*[:=]\s*(.+?)(?:[,}]|$)", raw)
+                    m_vol = re.search(r"volumen_compra\s*[\\:]*[:=]\s*(.+?)(?:[,}]|$)", raw)
+                    data = {
+                        "descripcion_idea": re.sub(r'^[\\"\s]+|[\\"\s]+$', '', m_desc.group(1)) if m_desc else raw.strip(),
+                        "cliente_objetivo_tipo": re.sub(r'^[\\"\s]+|[\\"\s]+$', '', m_cli.group(1)) if m_cli else "",
+                        "modalidad_entrega": re.sub(r'^[\\"\s]+|[\\"\s]+$', '', m_mod.group(1)) if m_mod else "",
+                        "volumen_compra": re.sub(r'^[\\"\s]+|[\\"\s]+$', '', m_vol.group(1)) if m_vol else ""
+                    }
         if clean_path == "/api/diagnosticar-modelo":
             desc = str(
                 data.get("descripcion_idea")

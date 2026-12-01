@@ -65,6 +65,8 @@ export interface NichoVps {
   enviados_wa: number
   modelo_negocio?: ModeloNegocioType
   diagnostico_ia?: DiagnosticoModeloIA | Record<string, unknown>
+  dossier_pdf_nombre?: string
+  dossier_pdf_path?: string
 }
 
 export type EstrategiaRutaType = 'cercanos_primero' | 'lejanos_primero' | 'por_horario'

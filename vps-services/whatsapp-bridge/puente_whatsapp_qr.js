@@ -27,7 +27,7 @@ console.error = function (...args) {
 };
 
 let pausaRespuestasGeneral = false;
-const PAUSA_TOTAL_RESPUESTAS = true;
+const PAUSA_TOTAL_RESPUESTAS = false;
 /**
  * ============================================================================
  * PUENTE DIRECTO WHATSAPP BUSINESS (CONTROL TOTAL + FOTOS + 50/DÍA VERIFICADOS)
@@ -339,12 +339,12 @@ function esMiPropioChat(jid, msgKey) {
     const base = String(j).split('@')[0].split(':')[0];
     if (j.endsWith('@lid')) {
       if (miLidBase && base === miLidBase) return true;
-      if (base === '172181581488157') return true;
+      if (base === '172181581488157' || base === '266868447260751') return true;
       return false;
     }
     const dig = base.replace(/\D/g, '');
     if (!dig) return false;
-    if (dig.includes('5648847438')) return true;
+    if ((dig.includes('5648847438') || dig.includes('5645672835'))) return true;
     if (miNumeroBase && (dig === miNumeroBase || dig.slice(-10) === miNumeroBase.slice(-10))) return true;
     return false;
   };
@@ -612,7 +612,7 @@ async function iniciarPuenteWhatsApp() {
   sock.ev.on('creds.update', saveCreds);
 
   // VINCULACIÓN AUTOMÁTICA POR CÓDIGO DE 8 DÍGITOS (PAIRING CODE)
-  if (!sock.authState.creds.registered) {
+  if (false && !sock.authState.creds.registered) { // Desactivado: evitaba que el QR quedara conectado
     const telRaw = process.argv[2] || process.env.PAIR_PHONE || process.env.NUMERO_PAOLA || '5215648847438';
     let numLimpio = String(telRaw).replace(/\D/g, '');
     if (numLimpio.length === 10) numLimpio = '521' + numLimpio;
@@ -724,7 +724,7 @@ async function iniciarPuenteWhatsApp() {
       const esAutoChat = esMiPropioChat(jid, msg.key);
       const remitenteNum = jid.split('@')[0].split(':')[0].replace(/\D/g, '');
       const esNumeroDueno = remitenteNum.includes('5648847438') || (miNumeroBase && (remitenteNum === miNumeroBase || remitenteNum.slice(-10) === miNumeroBase.slice(-10)));
-      const esLidDueno = jid.includes('172181581488157') || (miLidBase && jid.includes(miLidBase));
+      const esLidDueno = (jid.includes('172181581488157') || jid.includes('266868447260751')) || (miLidBase && jid.includes(miLidBase));
       let esDuenoConfirmado = esAutoChat || esNumeroDueno || esLidDueno;
 
       const audioMsg =
@@ -1316,6 +1316,23 @@ async function iniciarPuenteWhatsApp() {
           }
         }
 
+        if (respuestaIA?.documento_pdf?.ruta_local && fs.existsSync(respuestaIA.documento_pdf.ruta_local)) {
+          try {
+            const docRes = await sock.sendMessage(jid, {
+              document: fs.readFileSync(respuestaIA.documento_pdf.ruta_local),
+              mimetype: 'application/pdf',
+              fileName: respuestaIA.documento_pdf.nombre_archivo || 'Dossier_Corporativo.pdf',
+              caption: respuestaIA.documento_pdf.caption || '',
+            });
+            registrarIdBot(docRes);
+            if (docRes?.key?.id && docRes?.message) {
+              guardarMensajeEnCache(docRes.key.id, docRes.message);
+            }
+          } catch (errDoc) {
+            console.error('❌ Error enviando Dossier PDF:', errDoc.message);
+          }
+        }
+
         if (respuestaIA.pedido_confirmado) {
           const propio = obtenerPropioJid();
           if (propio && propio !== jid) {
@@ -1706,6 +1723,24 @@ async function iniciarSesionTenant(clienteIdRaw, telefonoPairing = '') {
             await enviarMensajeSeguroSesion(sesion, jid, { text: respuestaIA.respuesta });
           }
 
+          if (respuestaIA?.documento_pdf?.ruta_local && fs.existsSync(respuestaIA.documento_pdf.ruta_local)) {
+            try {
+              const docRes = await sock.sendMessage(jid, {
+                document: fs.readFileSync(respuestaIA.documento_pdf.ruta_local),
+                mimetype: 'application/pdf',
+                fileName: respuestaIA.documento_pdf.nombre_archivo || 'Dossier_Corporativo.pdf',
+                caption: respuestaIA.documento_pdf.caption || '',
+              });
+              registrarIdBot(docRes);
+              if (docRes?.key?.id && docRes?.message) {
+                guardarMensajeEnCache(docRes.key.id, docRes.message);
+              }
+              console.log(`📄 [${cid}] Dossier PDF enviado automáticamente a ${jid}`);
+            } catch (errDocTenant) {
+              console.error(`❌ [${cid}] Error enviando Dossier PDF a ${jid}:`, errDocTenant.message);
+            }
+          }
+
           if (respuestaIA?.pedido_confirmado && sesion.miNumeroBase) {
             const propioTenant = `${sesion.miNumeroBase}@s.whatsapp.net`;
             const dp = respuestaIA.datos_pedido || {};
@@ -1859,6 +1894,7 @@ const serverHttpInterno = http.createServer(async (req, res) => {
           motorPausadoLocal = false;
           pausaRespuestasGeneral = false;
           erroresConsecutivosEnvio = 0;
+          if (ultimoEnvio50Ms === 0) ultimoEnvio50Ms = Date.now();
           console.log('▶️ [MOTOR FRÍO mallas_tlaxcalli] Envío en frío reanudado y Andrea activa');
         } else if (accion === 'pausar_todo') {
           motorPausadoLocal = true;
@@ -1908,6 +1944,19 @@ const serverHttpInterno = http.createServer(async (req, res) => {
         pausaRespuestasGeneral: s.pausaRespuestasGeneral,
         erroresConsecutivosEnvio: s.erroresConsecutivos,
       }));
+    }
+
+    if (req.method === 'POST' && req.url === '/notificar_dueno_b2b') {
+      const data = await leerBody();
+      const cid = sanitizarClienteId(data.cliente_id || '');
+      if (cid && cid !== 'mallas_tlaxcalli' && sesiones.has(cid)) {
+        const s = sesiones.get(cid);
+        if (s?.conectado && s?.miNumeroBase && data.texto) {
+          await enviarMensajeSeguroSesion(s, `${s.miNumeroBase}@s.whatsapp.net`, { text: String(data.texto) }).catch(() => {});
+        }
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ ok: true }));
     }
 
     if (req.method === 'POST' && req.url === '/activar_motor_ahora') {
