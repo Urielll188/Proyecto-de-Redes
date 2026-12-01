@@ -39,6 +39,38 @@ SSL_CTX = ssl._create_unverified_context()
 
 CACHE_GEOCODING_HUNTER = {}
 
+# Catálogo reutilizable de Frentes B2B Multiplicadores de Alto Ticket (aislado de mallas_tlaxcalli)
+CATALOGO_FRENTES_B2B_ALTO_TICKET = [
+    {
+        "clave": "arquitectura_urbanismo",
+        "nombre_frente": "Despachos de Arquitectura y Urbanismo",
+        "keywords_busqueda": "despacho de arquitectura, arquitectos, firma de arquitectura",
+        "ticket_estimado": "$25,000 - $120,000 MXN",
+        "angulo_andrea": "Alianza técnica llave en mano como proveedor especializado para proyectos ejecutivos, especificaciones y entregas en obra.",
+    },
+    {
+        "clave": "constructoras_contratistas",
+        "nombre_frente": "Constructoras y Contratistas",
+        "keywords_busqueda": "constructora, obra civil, desarrolladora inmobiliaria",
+        "ticket_estimado": "$35,000 - $180,000 MXN",
+        "angulo_andrea": "Subcontrato y respaldo de ingeniería en sitio para picos de obra civil, desarrollos verticales y cumplimiento de cronograma.",
+    },
+    {
+        "clave": "naves_industriales_logistica",
+        "nombre_frente": "Naves Industriales y Logística",
+        "keywords_busqueda": "parque industrial, bodegas industriales, centro de distribución",
+        "ticket_estimado": "$30,000 - $150,000 MXN",
+        "angulo_andrea": "Continuidad operativa, mantenimiento preventivo e infraestructura de seguridad perimetral sin detener operación logística.",
+    },
+    {
+        "clave": "salud_equipamiento",
+        "nombre_frente": "Sector Salud y Equipamiento",
+        "keywords_busqueda": "clínica médica, hospital privado, laboratorio clínico",
+        "ticket_estimado": "$20,000 - $95,000 MXN",
+        "angulo_andrea": "Continuidad operativa crítica, instalaciones bajo normativa sanitaria y respuesta técnica prioritaria.",
+    },
+]
+
 CODIGOS_ENTIDAD_INEGI = {
     "aguascalientes": "01", "baja california": "02", "baja california sur": "03",
     "campeche": "04", "coahuila": "05", "colima": "06", "chiapas": "07",
@@ -290,6 +322,9 @@ def _parsear_item_denue(d: dict, fallback_muni: str = "", perfil: dict = None) -
 
     lat = _coord_valida(d.get("Latitud"))
     lon = _coord_valida(d.get("Longitud"))
+    sitio_web = str(d.get("Sitio_internet") or d.get("www") or "").strip()
+    if sitio_web and sitio_web.upper() in ("NINGUNO", "N/A", "SIN SITIO"):
+        sitio_web = ""
 
     return {
         "id_externo": f"INEGI-{d.get('Id', '')}",
@@ -301,6 +336,7 @@ def _parsear_item_denue(d: dict, fallback_muni: str = "", perfil: dict = None) -
         "latitud": lat,
         "longitud": lon,
         "google_maps_url": construir_link_google_maps(nombre, dir_completa, muni_real, lat, lon),
+        "sitio_web": sitio_web,
         "rating": 4.6,
         "fuente": "INEGI_DENUE_OFICIAL"
     }
@@ -461,6 +497,7 @@ def extraer_apify_google_maps(busqueda: str, max_items: int, apify_token: str, p
                 maps_url = str(it.get("url") or "").strip()
                 if not maps_url or "google.com/maps" not in maps_url:
                     maps_url = construir_link_google_maps(nombre, direccion, muni, lat, lon)
+                sitio_web = str(it.get("website") or it.get("webUrl") or "").strip()
 
                 resultados.append({
                     "id_externo": f"MAPS-{str(it.get('placeId') or '')[:12]}",
@@ -472,7 +509,9 @@ def extraer_apify_google_maps(busqueda: str, max_items: int, apify_token: str, p
                     "latitud": lat,
                     "longitud": lon,
                     "google_maps_url": maps_url,
-                    "rating": it.get("totalScore") or 4.7,
+                    "sitio_web": sitio_web,
+                    "categoria": cat,
+                    "rating": it.get("totalScore") or 0.0,
                     "fuente": "APIFY_GOOGLE_MAPS"
                 })
                 if len(resultados) >= max_items:
@@ -605,6 +644,62 @@ def limpiar_telefono_mexicano(tel_crudo: str) -> tuple:
     return (digitos if es_valido else "", es_valido)
 
 
+def calcular_score_prospecto(
+    registro: dict,
+    es_tlaxcalli: bool,
+    tel_valido: bool,
+    en_cobertura: bool,
+    es_zona_roja: bool,
+    es_mecanico_mayoreo: bool,
+) -> int:
+    if not (tel_valido and en_cobertura):
+        return 0
+
+    raw_rating = registro.get("rating")
+    try:
+        rating = float(raw_rating) if raw_rating not in (None, "") else (4.6 if es_tlaxcalli else 0.0)
+    except Exception:
+        rating = 4.6 if es_tlaxcalli else 0.0
+
+    # FAST-PATH LEGACY INTACTO PARA MALLAS TLAXCALLI
+    if es_tlaxcalli:
+        score = 75
+        if not es_zona_roja:
+            score += 15
+        if es_mecanico_mayoreo:
+            score += 10
+        elif rating >= 4.6:
+            score += 5
+        return min(score, 100)
+
+    # SCORING B2B ALTO TICKET (prioriza sitio web propio, rating >= 4.0 y señales de obra/proyecto activo)
+    score = 65
+    sitio_web = str(registro.get("sitio_web") or "").strip().lower()
+    if sitio_web:
+        es_red_social = any(red in sitio_web for red in ("facebook.com", "instagram.com", "wa.me", "tiktok.com"))
+        score += 8 if es_red_social else 15
+
+    if rating >= 4.0:
+        score += 10
+
+    contexto_b2b = quitar_acentos(
+        f"{registro.get('nombre', '')} {registro.get('categoria', '')} {registro.get('frente_nombre', '')}"
+    )
+    señales_obra_proyecto = (
+        "arquitect", "urbanismo", "constructora", "contratista", "obra civil",
+        "desarrolladora", "inmobiliaria", "ingenieria", "parque industrial",
+        "bodega", "nave industrial", "logistica", "distribucion", "cedis",
+        "hospital", "clinica", "laboratorio", "corporativo", "proyectos", "grupo",
+    )
+    if any(kw in contexto_b2b for kw in señales_obra_proyecto):
+        score += 10
+
+    if not es_zona_roja:
+        score += 5
+
+    return min(score, 100)
+
+
 def clasificar_negocio(registro: dict, perfil: dict) -> dict:
     id_cliente = normalizar_cliente_id(perfil.get("id_cliente", "mallas_tlaxcalli"))
     es_tlaxcalli = (id_cliente == "mallas_tlaxcalli")
@@ -615,7 +710,7 @@ def clasificar_negocio(registro: dict, perfil: dict) -> dict:
     municipio = registro.get("municipio", "").strip()
     latitud = _coord_valida(registro.get("latitud"))
     longitud = _coord_valida(registro.get("longitud"))
-    rating = float(registro.get("rating", 4.6) or 4.6)
+    sitio_web = str(registro.get("sitio_web") or "").strip()
 
     tel_limpio, tel_valido = limpiar_telefono_mexicano(registro.get("telefono", ""))
 
@@ -671,15 +766,14 @@ def clasificar_negocio(registro: dict, perfil: dict) -> dict:
             or f"Oferta Especial {perfil.get('nombre_empresa', id_cliente)}"
         )
 
-    score = 0
-    if tel_valido and en_cobertura:
-        score = 75
-        if not es_zona_roja:
-            score += 15
-        if es_mecanico_mayoreo:
-            score += 10
-        elif rating >= 4.6:
-            score += 5
+    score = calcular_score_prospecto(
+        registro=registro,
+        es_tlaxcalli=es_tlaxcalli,
+        tel_valido=tel_valido,
+        en_cobertura=en_cobertura,
+        es_zona_roja=es_zona_roja,
+        es_mecanico_mayoreo=es_mecanico_mayoreo,
+    )
 
     maps_url = registro.get("google_maps_url") or construir_link_google_maps(nombre, direccion, municipio, latitud, longitud)
 
@@ -693,6 +787,7 @@ def clasificar_negocio(registro: dict, perfil: dict) -> dict:
         "latitud": latitud,
         "longitud": longitud,
         "google_maps_url": maps_url,
+        "sitio_web": sitio_web,
         "segmento_cliente": segmento,
         "oferta_recomendada": oferta_asignada,
         "modalidad_entrega": modalidad_entrega,
@@ -750,6 +845,11 @@ def inicializar_bd_sqlite():
         cur.execute("ALTER TABLE prospectos_cazador ADD COLUMN frente_nombre TEXT DEFAULT NULL")
     if "angulo_contacto" not in cols:
         cur.execute("ALTER TABLE prospectos_cazador ADD COLUMN angulo_contacto TEXT DEFAULT NULL")
+    if "sitio_web" not in cols:
+        try:
+            cur.execute("ALTER TABLE prospectos_cazador ADD COLUMN sitio_web TEXT")
+        except Exception:
+            pass
 
     # Tablas aditivas para Motor de Caza Multi-Frente (no alteran mallas_tlaxcalli)
     cur.execute("""
@@ -822,13 +922,15 @@ def guardar_y_exportar(clasificados: list, id_cliente: str):
                         municipio = ?,
                         latitud = CASE WHEN ? != '' THEN ? ELSE latitud END,
                         longitud = CASE WHEN ? != '' THEN ? ELSE longitud END,
-                        google_maps_url = CASE WHEN ? != '' THEN ? ELSE google_maps_url END
+                        google_maps_url = CASE WHEN ? != '' THEN ? ELSE google_maps_url END,
+                        sitio_web = CASE WHEN ? != '' THEN ? ELSE sitio_web END
                     WHERE id = ?
                 """, (
                     cid_item, c["nombre"], c["direccion"], c["colonia"], c["municipio"],
                     c.get("latitud", ""), c.get("latitud", ""),
                     c.get("longitud", ""), c.get("longitud", ""),
                     c.get("google_maps_url", ""), c.get("google_maps_url", ""),
+                    c.get("sitio_web", ""), c.get("sitio_web", ""),
                     existente[0]
                 ))
             else:
@@ -838,14 +940,14 @@ def guardar_y_exportar(clasificados: list, id_cliente: str):
                         municipio, segmento_cliente, oferta_recomendada, modalidad_entrega,
                         estatus_clasificacion, score_prioridad, fuente, estatus_contacto_wa,
                         fecha_registro, google_maps_url, latitud, longitud,
-                        frente_nombre, angulo_contacto
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        frente_nombre, angulo_contacto, sitio_web
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, (
                     cid_item, c["nombre"], c["telefono"], c["direccion"], c["colonia"],
                     c["municipio"], c["segmento_cliente"], c["oferta_recomendada"], c["modalidad_entrega"],
                     c["estatus_clasificacion"], c["score_prioridad"], c["fuente"], c["estatus_contacto_wa"],
                     c["fecha_registro"], c.get("google_maps_url", ""), c.get("latitud", ""), c.get("longitud", ""),
-                    c.get("frente_nombre"), c.get("angulo_contacto")
+                    c.get("frente_nombre"), c.get("angulo_contacto"), c.get("sitio_web", "")
                 ))
 
     conn.commit()
@@ -856,7 +958,7 @@ def guardar_y_exportar(clasificados: list, id_cliente: str):
                    oferta_recomendada, modalidad_entrega, estatus_clasificacion,
                    score_prioridad, fuente, estatus_contacto_wa, fecha_registro,
                    google_maps_url, latitud, longitud, COALESCE(id_cliente_agencia, 'mallas_tlaxcalli'),
-                   id, frente_nombre, angulo_contacto
+                   id, frente_nombre, angulo_contacto, COALESCE(sitio_web, '')
             FROM prospectos_cazador
             WHERE estatus_clasificacion LIKE 'APROBADO%'
             ORDER BY score_prioridad DESC, id DESC
@@ -867,7 +969,7 @@ def guardar_y_exportar(clasificados: list, id_cliente: str):
                    oferta_recomendada, modalidad_entrega, estatus_clasificacion,
                    score_prioridad, fuente, estatus_contacto_wa, fecha_registro,
                    google_maps_url, latitud, longitud, COALESCE(id_cliente_agencia, 'mallas_tlaxcalli'),
-                   id, frente_nombre, angulo_contacto
+                   id, frente_nombre, angulo_contacto, COALESCE(sitio_web, '')
             FROM prospectos_cazador
             WHERE LOWER(COALESCE(id_cliente_agencia, 'mallas_tlaxcalli')) = LOWER(?)
               AND estatus_clasificacion LIKE 'APROBADO%'
@@ -887,6 +989,7 @@ def guardar_y_exportar(clasificados: list, id_cliente: str):
         id_f = f[17] if len(f) > 17 else None
         frente_f = f[18] if len(f) > 18 else None
         angulo_f = f[19] if len(f) > 19 else None
+        sitio_f = f[20] if len(f) > 20 else ""
         maps_link = f[13] if (len(f) > 13 and f[13] and "&center=" not in f[13]) else construir_link_google_maps(nombre_f, dir_f, muni_f, lat_f, lon_f)
         aprobados_db.append({
             "id": id_f,
@@ -908,7 +1011,8 @@ def guardar_y_exportar(clasificados: list, id_cliente: str):
             "latitud": lat_f,
             "longitud": lon_f,
             "frente_nombre": frente_f,
-            "angulo_contacto": angulo_f
+            "angulo_contacto": angulo_f,
+            "sitio_web": sitio_f
         })
 
     rechazados = [c for c in clasificados if not c["estatus_clasificacion"].startswith("APROBADO")]

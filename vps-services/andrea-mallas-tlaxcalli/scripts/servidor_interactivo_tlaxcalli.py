@@ -124,6 +124,11 @@ def inicializar_tablas_ecosistema():
         cur.execute("ALTER TABLE prospectos_cazador ADD COLUMN frente_nombre TEXT DEFAULT NULL")
     if "angulo_contacto" not in cols:
         cur.execute("ALTER TABLE prospectos_cazador ADD COLUMN angulo_contacto TEXT DEFAULT NULL")
+    if "sitio_web" not in cols:
+        try:
+            cur.execute("ALTER TABLE prospectos_cazador ADD COLUMN sitio_web TEXT")
+        except Exception:
+            pass
 
     # Tablas aditivas para Motor de Caza Multi-Frente y progreso persistente por frente/zona
     cur.execute("""
@@ -173,6 +178,11 @@ def inicializar_tablas_ecosistema():
     cur.execute("DELETE FROM pedidos_comisiones WHERE folio IN ('TLX-ORD-001', 'TLX-ORD-002')")
     cur.execute("PRAGMA table_info(pedidos_comisiones)")
     cols_ped = [row[1] for row in cur.fetchall()]
+    if "tipo_pedido" not in cols_ped:
+        try:
+            cur.execute("ALTER TABLE pedidos_comisiones ADD COLUMN tipo_pedido TEXT DEFAULT 'VENTA_PRODUCTO'")
+        except Exception:
+            pass
     if "id_cliente_agencia" not in cols_ped:
         cur.execute("ALTER TABLE pedidos_comisiones ADD COLUMN id_cliente_agencia TEXT DEFAULT 'mallas_tlaxcalli'")
     cur.execute("""
@@ -1139,31 +1149,71 @@ def _construir_frentes_fallback(nombre_sitio: str, headings: list, giro_txt: str
             break
 
     if len(candidatos) < 3:
-        defaults = [
-            f"Empresas y Oficinas ({giro_txt[:28]})",
-            f"Pymes y Comercios Locales",
-            f"Proyectos e Instalaciones Corporativas",
-        ]
-        for d in defaults:
-            if len(candidatos) >= 3:
-                break
-            candidatos.append(d)
+        es_b2b_def = cli_tipo in ("empresas_b2b", "ambos") or mod_ent == "servicio_en_sitio"
+        if es_b2b_def:
+            presets_cat = getattr(motor_m1, "CATALOGO_FRENTES_B2B_ALTO_TICKET", [])
+            for pr in presets_cat:
+                if len(candidatos) >= 4:
+                    break
+                candidatos.append(pr["nombre_frente"])
+        else:
+            defaults = [
+                f"Empresas y Oficinas ({giro_txt[:28]})",
+                "Pymes y Comercios Locales",
+                "Proyectos e Instalaciones Corporativas",
+            ]
+            for d in defaults:
+                if len(candidatos) >= 3:
+                    break
+                candidatos.append(d)
+
+    presets_map = {
+        _quitar_acentos_visual(p["nombre_frente"].lower()): p
+        for p in getattr(motor_m1, "CATALOGO_FRENTES_B2B_ALTO_TICKET", [])
+    }
 
     frentes = []
     for idx, c_nom in enumerate(candidatos[:4]):
         es_b2b = cli_tipo in ("empresas_b2b", "ambos") or mod_ent == "servicio_en_sitio"
         c_low = _quitar_acentos_visual(c_nom.lower())
-        if any(w in c_low for w in ("red", "cctv", "camara", "telefonia", "conmutador", "soporte", "poliza", "aspel", "ti")):
-            kws = f"{c_nom}, oficinas, empresas, pymes, corporativos" if es_b2b else f"{c_nom}, comercios, clientes"
+        if c_low in presets_map:
+            pr_hit = presets_map[c_low]
+            frentes.append({
+                "nombre_frente": pr_hit["nombre_frente"],
+                "keywords_busqueda": pr_hit["keywords_busqueda"],
+                "ticket_estimado": pr_hit["ticket_estimado"],
+                "angulo_andrea": f"{pr_hit['angulo_andrea']} ({nombre_sitio})"[:240],
+            })
+            continue
+        if any(w in c_low for w in ("arquitect", "urbanismo", "diseno")):
+            kws = "despacho de arquitectura, arquitectos, firma de arquitectura"
+            ticket = "$25,000 - $120,000 MXN"
+            angulo = f"Alianza técnica llave en mano con {nombre_sitio} para proyectos ejecutivos y entregas en obra."
+        elif any(w in c_low for w in ("construct", "obra", "contratista", "inmobiliari", "ingenier")):
+            kws = "constructora, obra civil, desarrolladora inmobiliaria"
+            ticket = "$35,000 - $180,000 MXN"
+            angulo = f"Subcontrato y respaldo de ingeniería de {nombre_sitio} para picos de obra civil y desarrollos."
+        elif any(w in c_low for w in ("industrial", "bodega", "logistica", "parque", "almacen", "perimetral")):
+            kws = "parque industrial, bodegas industriales, centro de distribución"
+            ticket = "$30,000 - $150,000 MXN"
+            angulo = f"Continuidad operativa, mantenimiento y seguridad perimetral con {nombre_sitio} sin frenar operación."
+        elif any(w in c_low for w in ("salud", "clinic", "hospital", "laboratorio", "medic")):
+            kws = "clínica médica, hospital privado, laboratorio clínico"
+            ticket = "$20,000 - $95,000 MXN"
+            angulo = f"Continuidad operativa crítica e instalaciones normativas de {nombre_sitio} para sector salud."
+        elif any(w in c_low for w in ("red", "cctv", "camara", "telefonia", "conmutador", "soporte", "poliza", "aspel", "ti")):
+            kws = "constructora, despacho de arquitectura, parque industrial, clínica médica" if es_b2b else f"{c_nom}, comercios, clientes"
+            ticket = "$15,000 - $85,000 MXN" if es_b2b else "$2,500 - $12,000 MXN"
+            angulo = f"Integración técnica llave en mano en {c_nom} con {nombre_sitio}; levantamiento técnico sin costo."
         else:
-            kws = f"{c_nom}, empresas, oficinas, negocios" if es_b2b else f"{c_nom}, comercios, clientes"
-        ticket = "$8,000 - $35,000 MXN" if mod_ent == "servicio_en_sitio" else "$2,500 - $12,000 MXN"
-        angulo = (
-            f"Ofrecer diagnóstico o cotización de {c_nom} con {nombre_sitio}, resaltando soporte profesional y respuesta rápida."
-        )
+            kws = f"{c_nom}, constructora, parque industrial, corporativos" if es_b2b else f"{c_nom}, comercios, clientes"
+            ticket = "$12,000 - $60,000 MXN" if mod_ent == "servicio_en_sitio" else "$3,500 - $18,000 MXN"
+            angulo = (
+                f"Ofrecer levantamiento técnico o revisión de requerimientos en {c_nom} con {nombre_sitio}."
+            )
         frentes.append({
             "nombre_frente": c_nom[:58],
-            "keywords_busqueda": kws[:120],
+            "keywords_busqueda": kws[:140],
             "ticket_estimado": ticket,
             "angulo_andrea": angulo[:240],
         })
@@ -1414,11 +1464,16 @@ def extraer_conocimiento_web_ia(raw_url: str) -> tuple[int, dict]:
         "   - 'volumen_compra': 'menudeo' | 'mayoreo' | 'proyecto'\n"
         "4. 'titular_anuncio': Titular publicitario de alto impacto en MAYÚSCULAS (máx 44 caracteres) para el póster 1080x1350.\n"
         "5. 'beneficios_clave': Array de exactamente 3 puntos cortos y contundentes (máx 52 caracteres cada uno) con los diferenciadores o servicios clave.\n"
-        "6. 'frentes_caza': Array de 3 a 4 líneas de prospección B2B/comercial reales extraídas del sitio, cada una con:\n"
-        "   - 'nombre_frente': Nombre corto de la línea de negocio/servicio (ej. 'Redes y Cableado Estructurado', 'Cámaras CCTV Empresarial')\n"
-        "   - 'keywords_busqueda': 3 a 5 palabras clave en español para buscar prospectos en Google Maps/INEGI (ej. 'oficinas corporativas, clinicas, escuelas, despachos')\n"
-        "   - 'ticket_estimado': Rango estimado en MXN (ej. '$12,000 - $45,000 MXN')\n"
-        "   - 'angulo_andrea': Qué debe destacar Andrea al abrir conversación para este frente (máx 180 caracteres).\n\n"
+        "6. 'frentes_caza': Array de 3 a 4 líneas de prospección B2B multiplicadoras de alto ticket adaptadas a los servicios del sitio. Cuando aplique a proyectos/instalaciones/servicios B2B, prioriza cruzar su oferta con estos nichos multiplicadores:\n"
+        "   • Despachos de Arquitectura y Urbanismo ('despacho de arquitectura, arquitectos, firma de arquitectura')\n"
+        "   • Constructoras y Contratistas ('constructora, obra civil, desarrolladora inmobiliaria')\n"
+        "   • Naves Industriales y Logística ('parque industrial, bodegas industriales, centro de distribución')\n"
+        "   • Sector Salud y Equipamiento ('clínica médica, hospital privado, laboratorio clínico')\n"
+        "   Cada objeto debe incluir:\n"
+        "   - 'nombre_frente': Nombre claro del frente B2B (ej. 'Despachos de Arquitectura y Urbanismo', 'Constructoras y Contratistas')\n"
+        "   - 'keywords_busqueda': 3 a 5 palabras clave exactas en español para buscar al COMPRADOR en Google Maps/INEGI\n"
+        "   - 'ticket_estimado': Rango estimado en MXN (ej. '$25,000 - $120,000 MXN')\n"
+        "   - 'angulo_andrea': Ángulo consultivo llave en mano o de continuidad operativa para que Andrea agende levantamiento técnico (máx 180 caracteres).\n\n"
         "Devuelve ÚNICAMENTE un objeto JSON válido (sin markdown) con estas llaves exactas:\n"
         "{\n"
         '  "nombre_negocio": "string",\n'
@@ -2606,6 +2661,97 @@ def _buscar_contexto_frente_prospecto(session_id: str, cid: str) -> tuple[str, s
     return "", ""
 
 
+def _registrar_levantamiento_o_pedido_b2b(cid: str, nicho: dict, datos_pedido: dict) -> str:
+    """
+    Registra de forma idempotente un LEVANTAMIENTO_B2B (o pedido B2B) en pedidos_comisiones
+    para tenants distintos a mallas_tlaxcalli y construye la ficha técnica ejecutiva para el dueño.
+    """
+    if not cid or cid == "mallas_tlaxcalli":
+        return ""
+    cliente_nom = str(datos_pedido.get("cliente") or datos_pedido.get("empresa") or "Prospecto B2B").strip()
+    tel = re.sub(r"\D", "", str(datos_pedido.get("telefono") or "525500000000"))
+    if len(tel) == 10:
+        tel = "52" + tel
+    elif tel.startswith("521") and len(tel) == 13:
+        tel = "52" + tel[3:]
+    direccion = str(datos_pedido.get("direccion") or "Por confirmar en levantamiento").strip()
+    alcance = str(datos_pedido.get("alcance") or "").strip()
+    if alcance and alcance.lower() not in direccion.lower():
+        direccion_guardar = f"{direccion} | Alcance: {alcance}"[:240]
+    else:
+        direccion_guardar = direccion[:240]
+    muni = str(datos_pedido.get("municipio") or "CDMX").strip()
+    horario = str(datos_pedido.get("horario") or "Horario por confirmar").strip()
+    pago = str(datos_pedido.get("metodo_pago") or "LEVANTAMIENTO_SIN_COSTO").strip()
+    tipo_ped = str(datos_pedido.get("tipo_pedido") or "LEVANTAMIENTO_B2B").strip() or "LEVANTAMIENTO_B2B"
+    try:
+        monto = float(str(datos_pedido.get("precio") or datos_pedido.get("monto_venta") or 0).replace("$", "").replace(",", "").strip() or 0.0)
+    except Exception:
+        monto = 0.0
+
+    folio_out = ""
+    try:
+        conn = sqlite3.connect(DB_PATH)
+        cur = conn.cursor()
+        hoy_pref = datetime.now().strftime("%Y-%m-%d")
+        cur.execute(
+            "SELECT folio FROM pedidos_comisiones WHERE LOWER(COALESCE(id_cliente_agencia, '')) = LOWER(?) AND telefono = ? AND fecha_cierre LIKE ? ORDER BY id DESC LIMIT 1",
+            (cid, tel, f"{hoy_pref}%"),
+        )
+        ya_existe = cur.fetchone()
+        if ya_existe:
+            folio_out = ya_existe[0]
+        else:
+            cur.execute("SELECT COUNT(*) FROM pedidos_comisiones")
+            n = cur.fetchone()[0] + 1
+            pref_folio = cid[:4].upper()
+            folio_out = f"{pref_folio}-B2B-{n:03d}"
+            maps_url = motor_m1.construir_link_google_maps(cliente_nom, direccion, muni)
+            cur.execute("""
+                INSERT INTO pedidos_comisiones (
+                    folio, cliente_tortilleria, telefono, direccion_gps, municipio,
+                    horario_recepcion, metodo_pago, tipo_pedido, monto_venta,
+                    comision_agencia, estatus_entrega, google_maps_url, fecha_cierre,
+                    id_cliente_agencia
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                folio_out, cliente_nom, tel, direccion_guardar, muni, horario, pago,
+                tipo_ped, monto, 200.0, "LEVANTAMIENTO_AGENDADO" if tipo_ped == "LEVANTAMIENTO_B2B" else "EN_RUTA_REPARTIDOR",
+                maps_url, datetime.now().strftime("%Y-%m-%d %H:%M"), cid
+            ))
+            conn.commit()
+        conn.close()
+    except Exception as e_reg:
+        print(f"   [!] Aviso registrando LEVANTAMIENTO_B2B ({cid}): {e_reg}")
+
+    nom_neg = nicho.get("nombre_negocio") or cid
+    ficha = (
+        f"📋 *FICHA TÉCNICA B2B AGENDADA — {nom_neg.upper()}*\n"
+        f"• *Folio:* `{folio_out or 'B2B-PEND'}` ({tipo_ped})\n"
+        f"• *Empresa / Contacto:* {cliente_nom}\n"
+        f"• *WhatsApp:* {tel}\n"
+        f"• *Ubicación / Correo:* {direccion} ({muni})\n"
+        f"• *Alcance / Especialidad:* {alcance or nicho.get('oferta_gancho') or 'Revisión técnica de proyecto'}\n"
+        f"• *Cita / Horario:* {horario}"
+    )
+    COLA_MENSAJES_PAOLA.append({
+        "id": len(COLA_MENSAJES_PAOLA) + 1,
+        "cliente_id": cid,
+        "fecha": datetime.now().strftime("%Y-%m-%d %H:%M"),
+        "texto": ficha,
+        "estatus": "EN_COLA_LISTO_PARA_ENVIAR",
+    })
+
+    def _notificar_dueno_async():
+        try:
+            _llamar_bridge_wa("/notificar_dueno_b2b", {"cliente_id": cid, "texto": ficha}, timeout=6)
+        except Exception:
+            pass
+
+    threading.Thread(target=_notificar_dueno_async, daemon=True).start()
+    return ficha
+
+
 def construir_system_prompt_nicho(nicho: dict, historial: list, frente_nombre: str = "", angulo_contacto: str = "") -> str:
     cid = motor_m1.normalizar_cliente_id(nicho.get("cliente_id", "mallas_tlaxcalli"))
     if cid == "mallas_tlaxcalli":
@@ -2613,61 +2759,78 @@ def construir_system_prompt_nicho(nicho: dict, historial: list, frente_nombre: s
 
     nombre_negocio = nicho.get("nombre_negocio") or cid
     nombre_agente = nicho.get("nombre_agente") or "Andrea"
-    giro_obj = nicho.get("giro_objetivo") or "clientes comerciales"
-    oferta = nicho.get("oferta_gancho") or "Oferta especial"
+    giro_obj = nicho.get("giro_objetivo") or "empresas, despachos y corporativos"
+    oferta = nicho.get("oferta_gancho") or "Soluciones integrales y soporte especializado"
     modelo_neg = normalizar_modelo_negocio(nicho.get("modelo_negocio", "DISTRIBUIDOR_B2B"))
     # Truncado seguro a máximo 2,500 caracteres para latencia óptima
     catalogo_truncado = str(nicho.get("catalogo_y_reglas") or "")[:2500]
     prompt_custom = str(nicho.get("system_prompt") or "").strip()
     bloque_frente = ""
-    if angulo_contacto:
+    if angulo_contacto or frente_nombre:
         frente_lbl = f" ({frente_nombre})" if frente_nombre else ""
-        bloque_frente = f"\n\n## ÁNGULO DE CONTACTO DEL PROSPECTO{frente_lbl}\n{angulo_contacto}\n"
-
-    if modelo_neg == "SERVICIOS_B2B":
-        regla_cierre = (
-            "5. ENFOQUE CONSULTIVO DE SERVICIOS B2B: Haz 1 pregunta técnica breve para dimensionar el proyecto o instalación "
-            "(ej. cantidad de equipos/nodos, tamaño de oficina/sitio o falla a resolver) y guía al cliente a agendar visita técnica o cotización formal.\n"
-            "6. Cuando el cliente confirme la visita o servicio y tengas sus 4 datos (Nombre de Empresa/Cliente, Alcance/Servicio, Ubicación del Sitio y Fecha/Horario de Visita), añade al final:\n"
-            '`[PEDIDO_CERRADO:{"cliente":"Empresa o Cliente","direccion":"Ubicacion del sitio","municipio":"Municipio","horario":"Fecha y horario visita","metodo_pago":"COTIZACION_SERVICIO","tipo_pedido":"Alcance del servicio","precio":"0"}]`'
+        bloque_frente = (
+            f"\n\n## CONTEXTO DEL FRENTE B2B ACTIVO{frente_lbl}\n"
+            f"{angulo_contacto or f'Enfoca la conversación en soluciones especializadas para {frente_nombre}.'}\n"
         )
-    elif modelo_neg == "EMPRENDEDOR_B2C":
+
+    if modelo_neg == "EMPRENDEDOR_B2C":
         regla_cierre = (
             "5. ENFOQUE PARTICULAR B2C (ATENCIÓN INBOUND): Atiende con mucha amabilidad a los clientes que preguntan por tu catálogo o promociones, "
             "resuelve precios al instante y confirma su pedido a domicilio o punto de entrega.\n"
             "6. Cuando el cliente confirme su compra y tengas sus 4 datos (Nombre, Producto elegido, Dirección/Punto de entrega y Horario/Pago), añade al final:\n"
             '`[PEDIDO_CERRADO:{"cliente":"Nombre","direccion":"Direccion o Punto","municipio":"Municipio","horario":"Horario","metodo_pago":"CONTRA_ENTREGA","precio":"0"}]`'
         )
-    else:
-        regla_cierre = (
-            "5. Si el cliente confirma pedido mayorista/comercial y ya dio sus 4 datos (nombre/negocio, dirección, horario y método de pago), añade al final:\n"
-            '`[PEDIDO_CERRADO:{"cliente":"Nombre","direccion":"Direccion","municipio":"Municipio","horario":"Horario","metodo_pago":"METODO","precio":"0"}]`'
+        base = prompt_custom if prompt_custom else (
+            f"# {nombre_agente.upper()} — ASESORA COMERCIAL DE {nombre_negocio.upper()} (EMPRENDEDOR_B2C • WhatsApp)\n\n"
+            f"## QUIÉN ERES\n"
+            f"Eres **{nombre_agente}**, asesora comercial de **{nombre_negocio}**, especializada en atender a **{giro_obj}**.\n"
+            f"Eres mujer mexicana, cálida, ágil y persuasiva. Tu objetivo es resolver dudas con naturalidad y **CERRAR LA VENTA**.\n\n"
+            f"## OFERTA GANCHO PRINCIPAL\n{oferta}\n\n"
+            f"## CATÁLOGO, PRECIOS Y REGLAS DEL NEGOCIO\n{catalogo_truncado}\n\n"
+            f"## REGLAS DE ORO EN WHATSAPP\n"
+            f"1. **MÁXIMO 2 RENGLONES (25-35 palabras).** Mensajes cortos y humanos.\n"
+            f"2. **SIEMPRE termina con UNA sola pregunta fácil de contestar** para avanzar el cierre.\n"
+            f"3. Suelta un beneficio o precio a la vez (Escalera del Sí).\n"
+            f"4. CAPACIDAD DE VOZ ACTIVA: Nunca digas que eres IA ni que no puedes mandar audios.\n"
+            f"{regla_cierre}"
         )
+        return base + bloque_frente if bloque_frente else base
 
-    base = prompt_custom if prompt_custom else (
-        f"# {nombre_agente.upper()} — ASESORA COMERCIAL DE {nombre_negocio.upper()} ({modelo_neg} • WhatsApp)\n\n"
-        f"## QUIÉN ERES\n"
-        f"Eres **{nombre_agente}**, asesora comercial de **{nombre_negocio}**, especializada en atender a **{giro_obj}**.\n"
-        f"Eres mujer mexicana, cálida, ágil y persuasiva. Tu objetivo es resolver dudas con naturalidad y **CERRAR LA VENTA / SERVICIO**.\n\n"
-        f"## OFERTA GANCHO PRINCIPAL\n{oferta}\n\n"
-        f"## CATÁLOGO, PRECIOS Y REGLAS DEL NEGOCIO\n{catalogo_truncado}\n\n"
-        f"## REGLAS DE ORO EN WHATSAPP\n"
-        f"1. **MÁXIMO 2 RENGLONES (25-35 palabras).** Mensajes cortos y humanos.\n"
-        f"2. **SIEMPRE termina con UNA sola pregunta fácil de contestar** para avanzar el cierre.\n"
-        f"3. Suelta un beneficio o precio a la vez (Escalera del Sí).\n"
-        f"4. CAPACIDAD DE VOZ ACTIVA: Nunca digas que eres IA ni que no puedes mandar audios.\n"
-        f"{regla_cierre}"
+    # MOTOR DE PERSUASIÓN CONSULTIVA Y MANEJO DE OBJECIONES B2B (SERVICIOS_B2B y DISTRIBUIDOR_B2B != mallas_tlaxcalli)
+    reglas_persuasion_b2b = (
+        f"\n\n## PROTOCOLO EJECUTIVO DE PERSUASIÓN Y MANEJO DE OBJECIONES B2B ({nombre_negocio.upper()})\n"
+        f"1. **FORMATO EJECUTIVO ESTRICTO (MÁXIMO 3 LÍNEAS):** Habla de tú a tú con directores de proyectos, arquitectos, residentes de obra, gerentes de planta o administradores médicos. Tono de **ingeniera / consultora comercial senior**: sobrio, técnico, directo y respetuoso del tiempo del interlocutor. **Cero emojis excesivos** (máximo 1 discreto o ninguno; cero signos repetidos ni frases de vendedor insistente).\n"
+        f"2. **REENCUADRE INTELIGENTE DE OBJECIONES B2B:**\n"
+        f"   - **Si dicen 'ya tenemos proveedor' / 'ya trabajamos con alguien':** Valida su relación actual sin confrontar y reencuadra posicionando a **{nombre_negocio}** como **aliado técnico homologado de respaldo (segunda fuente)** para picos de obra, proyectos urgentes, entregas fuera de plaza o comparativas técnicas de presupuesto. Cierra con 1 pregunta breve sobre qué tipo de obra o requerimiento traen activo.\n"
+        f"   - **Si dicen 'mándalo por correo' / 'envíame información o presentación al mail':** Acepta con gusto, **pídele su correo electrónico** y en ese mismo mensaje **haz 1 pregunta filtro de especialidad/alcance** (ej. tipo de proyecto, metraje aproximado o especialidad que suelen requerir) para enviarle el dossier técnico exacto y mantener abierta la conversación en WhatsApp.\n"
+        f"   - **Si dicen 'ahorita no tenemos proyecto / más adelante':** Agradece con altura ejecutiva y propón una breve llamada/revisión de 10 minutos o el envío de la ficha técnica para quedar registrados en su padrón de proveedores antes de su siguiente licitación.\n"
+        f"3. **CIERRE POR MICRO-COMPROMISO (LEVANTAMIENTO TÉCNICO O REVISIÓN DE 10 MIN):**\n"
+        f"   - No intentes vender en frío proyectos complejos por texto. Guía cada interacción a agendar un **levantamiento técnico sin costo en sitio** o una **revisión rápida de planos / requerimientos de 10 minutos**.\n"
+        f"   - Recaba con naturalidad: (1) Nombre y empresa/despacho, (2) Especialidad o alcance del proyecto, (3) Ubicación de obra/oficina o correo corporativo, y (4) Día y horario para el levantamiento o llamada de 10 min.\n"
+        f"   - Cuando el prospecto confirme el levantamiento técnico, visita o revisión de 10 minutos (o pedido B2B confirmado), incluye al final del mensaje exactamente esta etiqueta:\n"
+        f'   `[PEDIDO_CERRADO:{{"cliente":"Nombre - Empresa/Despacho","direccion":"Ubicacion del sitio o Correo","municipio":"Ciudad o Municipio","horario":"Dia y horario acordado","metodo_pago":"LEVANTAMIENTO_SIN_COSTO","tipo_pedido":"LEVANTAMIENTO_B2B","alcance":"Resumen tecnico del requerimiento","precio":"0"}}]`\n'
+        f"4. **IDENTIDAD HUMANA Y VOZ:** Nunca menciones que eres IA ni que no puedes enviar notas de voz.\n"
+    )
+
+    if prompt_custom:
+        return f"{prompt_custom}\n{reglas_persuasion_b2b}{bloque_frente}"
+
+    return (
+        f"# {nombre_agente.upper()} — CONSULTORA COMERCIAL B2B SENIOR DE {nombre_negocio.upper()} ({modelo_neg})\n\n"
+        f"## PERFIL EJECUTIVO\n"
+        f"Eres **{nombre_agente}**, consultora técnica-comercial senior de **{nombre_negocio}**, enfocada en desarrollar alianzas y proyectos con **{giro_obj}**.\n\n"
+        f"## PROPUESTA DE VALOR / ESPECIALIDAD PRINCIPAL\n{oferta}\n\n"
+        f"## BASE TÉCNICA, SERVICIOS Y CONDICIONES\n{catalogo_truncado}"
+        f"{reglas_persuasion_b2b}"
         f"{bloque_frente}"
     )
-    if prompt_custom and bloque_frente:
-        return base + bloque_frente
-    return base
 
 
 def llamar_pool_ia_real(session_id: str, mensaje_usuario: str, incluir_voz: bool = False, cliente_id: str = "") -> dict:
     ESTADISTICAS_POOL["llamadas_totales"] += 1
     cid = resolver_cliente_id_por_telefono_o_sesion(session_id, cliente_id)
     nicho = obtener_nicho_bd(cid)
+    modelo_neg_actual = normalizar_modelo_negocio(nicho.get("modelo_negocio", "DISTRIBUIDOR_B2B"))
 
     if session_id not in SESIONES_CHAT:
         SESIONES_CHAT[session_id] = []
@@ -2713,6 +2876,7 @@ def llamar_pool_ia_real(session_id: str, mensaje_usuario: str, incluir_voz: bool
 
                     pedido_confirmado = False
                     datos_pedido = {}
+                    ficha_tecnica_dueno = ""
                     m_pedido = re.search(r"\[PEDIDO_CERRADO:(\{.*?\})\]", texto_ia, flags=re.S)
                     if m_pedido:
                         try:
@@ -2724,6 +2888,13 @@ def llamar_pool_ia_real(session_id: str, mensaje_usuario: str, incluir_voz: bool
                                 tel_sess = "52" + tel_sess
                             if not datos_pedido.get("telefono"):
                                 datos_pedido["telefono"] = tel_sess or "525500000000"
+                            if cid != "mallas_tlaxcalli" and modelo_neg_actual in ("SERVICIOS_B2B", "DISTRIBUIDOR_B2B"):
+                                tp_raw = str(datos_pedido.get("tipo_pedido") or "").strip()
+                                if not tp_raw or "LEVANTAMIENTO" in tp_raw.upper() or modelo_neg_actual == "SERVICIOS_B2B":
+                                    if tp_raw and tp_raw.upper() != "LEVANTAMIENTO_B2B" and not datos_pedido.get("alcance"):
+                                        datos_pedido["alcance"] = tp_raw
+                                    datos_pedido["tipo_pedido"] = "LEVANTAMIENTO_B2B"
+                                ficha_tecnica_dueno = _registrar_levantamiento_o_pedido_b2b(cid, nicho, datos_pedido)
                             pedido_confirmado = True
                         except Exception:
                             pedido_confirmado = False
@@ -2731,7 +2902,10 @@ def llamar_pool_ia_real(session_id: str, mensaje_usuario: str, incluir_voz: bool
                     texto_limpio = re.sub(r"\[PEDIDO_CERRADO:\{.*?\}\]", "", texto_ia, flags=re.S)
                     texto_limpio = texto_limpio.replace("[ENVIAR_FOTOS_PRODUCTO]", "").replace("``", "").strip()
                     if re.search(r"no puedo (mandar|enviar|grabar) (audio|nota|voz)", texto_limpio, flags=re.I):
-                        texto_limpio = "¡Claro que sí! Mire, el paquete completo con las dos mallas calibre 14 y el balero alemán está en $1,900, pero si lo aparta hoy le queda en $1,713 con envío gratis y paga al recibir. ¿Se lo aparto?"
+                        if cid == "mallas_tlaxcalli":
+                            texto_limpio = "¡Claro que sí! Mire, el paquete completo con las dos mallas calibre 14 y el balero alemán está en $1,900, pero si lo aparta hoy le queda en $1,713 con envío gratis y paga al recibir. ¿Se lo aparto?"
+                        else:
+                            texto_limpio = f"Con gusto le comento los detalles de {nicho.get('nombre_negocio', 'nuestro equipo')}. ¿Prefiere que agendemos una revisión técnica de 10 minutos para validar su requerimiento?"
 
                     historial.append({"role": "assistant", "content": texto_limpio})
                     ESTADISTICAS_POOL["llamadas_exitosas"] += 1
@@ -2740,10 +2914,12 @@ def llamar_pool_ia_real(session_id: str, mensaje_usuario: str, incluir_voz: bool
                     resultado = {
                         "respuesta": texto_limpio,
                         "modelo_activo": modelo,
-                        "fotos_adjuntas": listar_imagenes_pau() if mandar_fotos else [],
+                        "fotos_adjuntas": listar_imagenes_pau() if (mandar_fotos and cid == "mallas_tlaxcalli") else [],
                         "pedido_confirmado": pedido_confirmado,
                         "datos_pedido": datos_pedido
                     }
+                    if ficha_tecnica_dueno:
+                        resultado["ficha_tecnica_dueno"] = ficha_tecnica_dueno
 
                     if incluir_voz:
                         voz_res = generar_nota_voz_femenina_wav(texto_limpio)
@@ -3029,26 +3205,35 @@ def _mensaje_saliente_prospecto(pid: int, nombre: str, municipio: str, cliente_i
     nicho = obtener_nicho_bd(cid)
     nom_emp = nicho.get("nombre_negocio") or cid
     agente = nicho.get("nombre_agente") or "Andrea"
-    oferta = str(angulo_contacto or "").strip() or (f"{frente_nombre}: {nicho.get('oferta_gancho') or ''}".strip(": ") if frente_nombre else (nicho.get("oferta_gancho") or "nuestra promoción especial"))
-    mod_neg = normalizar_modelo_negocio(nicho.get("modelo_negocio", "DISTRIBUIDOR_B2B"))
-    if mod_neg == "SERVICIOS_B2B":
-        saludos_serv = [
-            f"{saludo_hora}, disculpe la molestia 👋 Le saluda {agente} de *{nom_emp}*. Nos especializamos en servicios e instalaciones técnicas para empresas en *{mun}* y queríamos ponernos a las órdenes de {ref_negocio}: {oferta}. ¿Les gustaría agendar una revisión o cotización sin compromiso?",
-            f"Qué tal, muy {saludo_hora.lower()} 👋 Le escribe {agente} del área de proyectos de *{nom_emp}*. Andamos atendiendo empresas y comercios en *{mun}* y dejamos nuestro contacto para {ref_negocio} por si requieren apoyo en {oferta}. Si gusta le comparto nuestra ficha técnica por aquí.",
-            f"{saludo_hora}, un gusto saludarle hasta *{mun}* 👋 Soy {agente} de *{nom_emp}*. Apoyamos a organizaciones como {ref_negocio} con soluciones profesionales ({oferta}). ¿Tienen algún requerimiento o proyecto próximo que podamos cotizarles sin costo?",
-            f"Hola, {saludo_hora.lower()} 👋 Le saluda {agente} de *{nom_emp}*. Esta semana nuestro equipo técnico tiene agenda abierta en *{mun}* para visitas y diagnósticos en {ref_negocio} ({oferta}). ¿Le paso los detalles brevemente por este medio?"
-        ]
-        return saludos_serv[pid % len(saludos_serv)]
+    especialidad_base = str(nicho.get("oferta_gancho") or nicho.get("giro_objetivo") or "soluciones técnicas especializadas").strip()
+    oferta = str(angulo_contacto or "").strip() or especialidad_base
+    ctx_frente = motor_m1.quitar_acentos(f"{frente_nombre} {angulo_contacto} {nicho.get('giro_objetivo', '')}")
 
-    saludos_nicho = [
-        f"{saludo_hora}, disculpe la molestia 👋 Le saluda {agente} de *{nom_emp}*. Andamos atendiendo negocios en *{mun}* y queríamos ponernos a las órdenes de {ref_negocio} con {oferta}. ¿Gusta que le comparta los detalles rápido y sin compromiso? ¡Excelente día!",
-        f"Qué tal, muy {saludo_hora.lower()} 👋 Le escribe {agente} de *{nom_emp}*. Vimos a {ref_negocio} en *{mun}* y le dejamos nuestro contacto directo por si les interesa aprovechar {oferta}. Si gusta le paso la información por aquí cuando tenga un minuto.",
-        f"{saludo_hora}, un gusto saludarle hasta *{mun}* 👋 Soy {agente} de *{nom_emp}*. Estamos apoyando a negocios de su giro como {ref_negocio} con {oferta}. ¿Le gustaría que le envíe precios y catálogo breve sin compromiso?",
-        f"Hola, {saludo_hora.lower()} 👋 Le saluda {agente} del equipo de *{nom_emp}*. Esta semana tenemos atención prioritaria en *{mun}* para {ref_negocio} con {oferta}. ¿Le comparto la ficha rápida por este medio? ¡Mucho éxito hoy!",
-        f"{saludo_hora}, disculpe que le escriba brevemente 👋 Soy {agente} de *{nom_emp}*. Nos especializamos en atender a negocios en *{mun}* y tenemos disponible {oferta} para {ref_negocio}. Quedo a su orden si desea conocer los beneficios.",
-        f"Qué tal, {saludo_hora.lower()}, cordial saludo 👋 Le escribe {agente} de *{nom_emp}*. Le dejo nuestro WhatsApp directo para {ref_negocio} en *{mun}*; contamos con {oferta}. Si le interesa revisarlo sin presión, dígame y le mando los detalles."
+    # 1. Frente Despachos de Arquitectura, Urbanismo, Constructoras y Contratistas -> Alianza técnica llave en mano
+    if any(k in ctx_frente for k in ("arquitect", "urbanismo", "constructor", "contratista", "obra", "desarrollador", "inmobiliari", "ingenier")):
+        aperturas_obra = [
+            f"{saludo_hora}. Le escribe {agente}, del área de proyectos de *{nom_emp}*. Buscamos sumar capacidad técnica llave en mano con {ref_negocio} en *{mun}* ({especialidad_base[:95]}). ¿Con quién podríamos revisar requerimientos de sus obras activas o quedar en su padrón de proveedores?",
+            f"Qué tal, {saludo_hora.lower()}. Soy {agente} de *{nom_emp}*; apoyamos a despachos y constructoras en *{mun}* como brazo técnico de respaldo en obra ({especialidad_base[:95]}). ¿Tienen algún proyecto en etapa de cotización donde podamos apoyarles con levantamiento sin costo?",
+            f"{saludo_hora}, un gusto saludar al equipo de {ref_negocio}. Le contacta {agente} de *{nom_emp}* para proponerles alianza técnica en proyectos dentro de *{mun}* ({especialidad_base[:95]}). ¿Les parece bien una breve revisión de requerimientos de 10 minutos esta semana?",
+        ]
+        return aperturas_obra[pid % len(aperturas_obra)]
+
+    # 2. Frente Bodegas, Naves Industriales, Logística, Clínicas y Sector Salud -> Continuidad operativa y seguridad
+    if any(k in ctx_frente for k in ("bodega", "nave", "parque industrial", "logistic", "distribucion", "cedis", "clinic", "hospital", "laboratorio", "salud", "medic")):
+        aperturas_continuidad = [
+            f"{saludo_hora}. Le saluda {agente} de *{nom_emp}*. Apoyamos a instalaciones críticas y centros operativos en *{mun}* a blindar su continuidad operativa y seguridad perimetral ({especialidad_base[:95]}). ¿Podemos agendar un levantamiento técnico sin costo en {ref_negocio}?",
+            f"Qué tal, {saludo_hora.lower()}. Soy {agente}, consultora técnica de *{nom_emp}*. Atendemos plantas, bodegas y clínicas en *{mun}* sin detener su operación diaria ({especialidad_base[:95]}). ¿Con quién podríamos coordinar un diagnóstico técnico de 10 minutos para {ref_negocio}?",
+            f"{saludo_hora}, cordial saludo a {ref_negocio}. Le escribe {agente} de *{nom_emp}*; esta semana nuestro equipo de ingeniería está programando diagnósticos preventivos en *{mun}* ({especialidad_base[:95]}). ¿Tienen algún requerimiento próximo que podamos evaluar sin compromiso?",
+        ]
+        return aperturas_continuidad[pid % len(aperturas_continuidad)]
+
+    # 3. Frente Corporativo / B2B General Consultivo
+    aperturas_b2b = [
+        f"{saludo_hora}. Le escribe {agente}, del área de proyectos B2B de *{nom_emp}*. Atendemos empresas en *{mun}* con {oferta[:110]} para {ref_negocio}. ¿Podríamos agendar una revisión técnica de 10 minutos o levantamiento sin costo?",
+        f"Qué tal, {saludo_hora.lower()}. Soy {agente} de *{nom_emp}*; apoyamos a organizaciones como {ref_negocio} en *{mun}* mediante {oferta[:110]}. ¿Con quién podríamos validar si tienen algún proyecto o requerimiento activo este mes?",
+        f"{saludo_hora}, gusto en saludarle. Le contacta {agente} de *{nom_emp}* para ponernos a disposición de {ref_negocio} en *{mun}* ({oferta[:110]}). ¿Le comparto nuestra ficha ejecutiva o coordinamos un diagnóstico breve sin compromiso?",
     ]
-    return saludos_nicho[pid % len(saludos_nicho)]
+    return aperturas_b2b[pid % len(aperturas_b2b)]
 
 
 def obtener_candidato_envio_50(cliente_id: str = "mallas_tlaxcalli", forzar: bool = False) -> dict:
@@ -4386,6 +4571,7 @@ def _limpiar_cache_frentes_estado(cid: str) -> dict:
         "flujo_continuo_activo": int(nicho.get("flujo_continuo_activo", 1)),
         "zonas_objetivo": nicho.get("zonas_objetivo") or "CDMX y Area Metropolitana",
         "frentes": frentes,
+        "presets_b2b": getattr(motor_m1, "CATALOGO_FRENTES_B2B_ALTO_TICKET", []),
         "progreso": progreso,
         "metricas": {
             "total": int(m_row[0] or 0) if m_row else 0,
@@ -5783,12 +5969,41 @@ class PublicSafeHandler(BaseHTTPRequestHandler):
                     "DELETE FROM frentes_caza WHERE id = ? AND LOWER(id_cliente_agencia) = LOWER(?)",
                     (fid, cid),
                 )
+            elif accion in ("cargar_preset", "cargar_presets_b2b"):
+                presets_cat = getattr(motor_m1, "CATALOGO_FRENTES_B2B_ALTO_TICKET", [])
+                clave_req = str(data.get("clave") or "").strip().lower()
+                cur.execute("SELECT LOWER(nombre_frente) FROM frentes_caza WHERE LOWER(id_cliente_agencia) = LOWER(?)", (cid,))
+                existentes_nf = {r[0] for r in cur.fetchall() if r[0]}
+                for pr in presets_cat:
+                    if clave_req and pr["clave"] != clave_req:
+                        continue
+                    if pr["nombre_frente"].lower() in existentes_nf:
+                        continue
+                    cur.execute("""
+                        INSERT INTO frentes_caza (id_cliente_agencia, nombre_frente, keywords_busqueda, ticket_estimado, angulo_andrea, activo)
+                        VALUES (?, ?, ?, ?, ?, 1)
+                    """, (cid, pr["nombre_frente"], pr["keywords_busqueda"], pr["ticket_estimado"], pr["angulo_andrea"]))
             else:
                 fid = data.get("id")
-                nf = str(data.get("nombre_frente") or "").strip()[:80]
-                kf = str(data.get("keywords_busqueda") or nicho_ctx.get("keywords_busqueda") or "").strip()[:160]
-                tf = str(data.get("ticket_estimado") or "").strip()[:60]
-                af = str(data.get("angulo_andrea") or "").strip()[:260]
+                preset_clave = str(data.get("preset_clave") or "").strip().lower()
+                preset_obj = next(
+                    (p for p in getattr(motor_m1, "CATALOGO_FRENTES_B2B_ALTO_TICKET", []) if p["clave"] == preset_clave),
+                    None,
+                )
+                nf = str(data.get("nombre_frente") or (preset_obj["nombre_frente"] if preset_obj else "")).strip()[:80]
+                if not preset_obj and nf:
+                    preset_obj = next(
+                        (p for p in getattr(motor_m1, "CATALOGO_FRENTES_B2B_ALTO_TICKET", []) if p["nombre_frente"].lower() == nf.lower()),
+                        None,
+                    )
+                kf = str(
+                    data.get("keywords_busqueda")
+                    or (preset_obj["keywords_busqueda"] if preset_obj else "")
+                    or nicho_ctx.get("keywords_busqueda")
+                    or ""
+                ).strip()[:160]
+                tf = str(data.get("ticket_estimado") or (preset_obj["ticket_estimado"] if preset_obj else "")).strip()[:60]
+                af = str(data.get("angulo_andrea") or (preset_obj["angulo_andrea"] if preset_obj else "")).strip()[:260]
                 if not nf:
                     conn.close()
                     self._send_json({"ok": False, "error": "El nombre del frente es obligatorio."}, status=400)
