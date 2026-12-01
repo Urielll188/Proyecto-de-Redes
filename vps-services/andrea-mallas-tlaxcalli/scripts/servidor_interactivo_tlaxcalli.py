@@ -395,10 +395,23 @@ inicializar_tablas_ecosistema()
 
 META_DIARIA_FRIO = int(os.environ.get("META_DIARIA_FRIO", "30"))
 
+
+def _obtener_meta_diaria_frio() -> int:
+    try:
+        hoy = (datetime.now(timezone.utc) - timedelta(hours=6)).strftime("%Y-%m-%d")
+        fecha_meta = leer_config("meta_diaria_frio_fecha", "")
+        val_cfg = leer_config("meta_diaria_frio", "")
+        if val_cfg and val_cfg.isdigit() and (not fecha_meta or fecha_meta == hoy):
+            return max(1, int(val_cfg))
+    except Exception:
+        pass
+    return META_DIARIA_FRIO
+
+
 ESTADO_MOTOR_50_DIARIOS = {
     "activo": leer_config("motor_50_activo", "0") == "1",
-    "meta_diaria": META_DIARIA_FRIO,
-    "intervalo_minutos": f"8.5 a 12 minutos entre cada mensaje (Meta: {META_DIARIA_FRIO} diarios)",
+    "meta_diaria": _obtener_meta_diaria_frio(),
+    "intervalo_minutos": f"8.5 a 12 minutos entre cada mensaje (Meta: {_obtener_meta_diaria_frio()} diarios)",
     "ultimo_negocio_contactado": leer_config("ultimo_negocio_contactado", "Ninguno todavía")
 }
 EXCEL_VIVO_PATH = os.path.join(BASE_DIR, "data", "EXCEL_VIVO_MALLAS_TLAXCALLI.csv")
@@ -2962,6 +2975,25 @@ Devuelve contenido comercial atractivo, persuasivo y natural dividido con estos 
 COLA_MENSAJES_PAOLA = []
 
 
+def _normalizar_municipio_es(mun_raw: str) -> str:
+    txt = re.sub(r"\s+", " ", (mun_raw or "").strip())
+    if not txt:
+        return "su zona"
+    menores = {"de", "del", "la", "las", "los", "el", "en", "y"}
+    siglas = {"cdmx", "edomex", "df"}
+    palabras = txt.split(" ")
+    res = []
+    for idx, p in enumerate(palabras):
+        low = p.lower()
+        if low in siglas:
+            res.append(low.upper())
+        elif idx > 0 and low in menores:
+            res.append(low)
+        else:
+            res.append(p[:1].upper() + p[1:].lower() if p else "")
+    return " ".join(res)
+
+
 def _mensaje_saliente_prospecto(pid: int, nombre: str, municipio: str, cliente_id: str = "mallas_tlaxcalli", angulo_contacto: str = "", frente_nombre: str = "") -> str:
     # Saludo dinámico según hora real en CDMX (UTC-6) + 6 variantes naturales anti-huella
     ahora_mx = datetime.now(timezone.utc) - timedelta(hours=6)
@@ -2973,7 +3005,7 @@ def _mensaje_saliente_prospecto(pid: int, nombre: str, municipio: str, cliente_i
     else:
         saludo_hora = "Buenas noches"
 
-    mun = (municipio or "su zona").strip()
+    mun = _normalizar_municipio_es(municipio)
     nom_raw = (nombre or "").strip()
     nombre_valido = (
         nom_raw
@@ -2985,12 +3017,12 @@ def _mensaje_saliente_prospecto(pid: int, nombre: str, municipio: str, cliente_i
     cid = motor_m1.normalizar_cliente_id(cliente_id)
     if cid == "mallas_tlaxcalli":
         saludos = [
-            f"{saludo_hora}, disculpe la molestia 👋 Le saluda Paola de *Mallas Tlaxcalli*. Somos fabricantes directos de mallas y refacciones para tortilladora y andamos armando ruta por *{mun}*. Queríamos dejarle nuestro contacto para {ref_negocio} por si llegan a ocupar mallas o baleros sin frenar su turno. Si gusta le paso foto del paquete con envío gratis, sin compromiso. ¡Excelente jornada!",
-            f"Qué tal, muy {saludo_hora.lower()}, disculpe interrumpir el turno 👋 Le escribe Paola de *Mallas Tlaxcalli*. Fabricamos mallas reforzadas para tortilladora y baleros, y seguido entregamos pedidos en *{mun}*. Les compartimos nuestro contacto directo para {ref_negocio} por si en algún momento necesitan refacción directo de fábrica. ¿Le gustaría ver la foto del paquete completo? Sin presión, aquí quedamos a la orden.",
-            f"{saludo_hora}, disculpe que le escriba en horario de trabajo 👋 Soy Paola del taller *Mallas Tlaxcalli*. Hacemos mallas testaleras, transportadoras y baleros para máquina tortilladora con entrega directa en *{mun}* y pago al recibir. Si en {ref_negocio} llegan a requerir cambio, con gusto le mando fotos de referencia cuando tenga un chance. ¡Mucho éxito hoy!",
-            f"Hola, {saludo_hora.lower()} 👋 Le saluda Paola de *Mallas Tlaxcalli*. Andamos visitando y entregando pedidos de mallas y baleros para tortilladora en la zona de *{mun}*. Le dejo este mensaje breve por si en {ref_negocio} buscan proveedor directo de taller con envío sin costo. Si le interesa, me responde y le mando el catálogo rápido. ¡Que tenga muy buena venta!",
-            f"{saludo_hora}, un saludo cordial hasta *{mun}* 👋 Le escribe Paola de *Mallas Tlaxcalli*. Nos dedicamos a fabricar mallas de acero y refacciones para tortilladora, entregando directo en su local. Quedamos a la orden para {ref_negocio} para cuando necesiten mantenimiento preventivo o alguna urgencia. ¿Quiere que le comparta precios y fotos de nuestro paquete? Quedo pendiente sin compromiso.",
-            f"Qué tal, {saludo_hora.lower()}, mucho gusto 👋 Soy Paola de *Mallas Tlaxcalli*. Somos taller fabricante de mallas y baleros para tortilladora y esta semana traemos ruta por *{mun}*. Le dejamos nuestro WhatsApp por si en {ref_negocio} ocupan cotizar refacciones directo de fábrica y con pago contra entrega. Si gusta le envío fotos del kit cuando guste. ¡Saludos!"
+            f"{saludo_hora}, disculpe la molestia 👋 Le saluda Andrea de *Mallas Tlaxcalli*. Somos fabricantes directos de mallas y refacciones para tortilladora y andamos armando ruta por *{mun}*. Queríamos dejarle nuestro contacto para {ref_negocio} por si llegan a ocupar mallas o baleros sin frenar su turno. Si gusta le paso foto del paquete con envío gratis, sin compromiso. ¡Excelente jornada!",
+            f"Qué tal, muy {saludo_hora.lower()}, disculpe interrumpir el turno 👋 Le escribe Andrea de *Mallas Tlaxcalli*. Fabricamos mallas reforzadas para tortilladora y baleros, y seguido entregamos pedidos en *{mun}*. Les compartimos nuestro contacto directo para {ref_negocio} por si en algún momento necesitan refacción directo de fábrica. ¿Le gustaría ver la foto del paquete completo? Sin presión, aquí quedamos a la orden.",
+            f"{saludo_hora}, disculpe que le escriba en horario de trabajo 👋 Soy Andrea del taller *Mallas Tlaxcalli*. Hacemos mallas testaleras, transportadoras y baleros para máquina tortilladora con entrega directa en *{mun}* y pago al recibir. Si en {ref_negocio} llegan a requerir cambio, con gusto le mando fotos de referencia cuando tenga un chance. ¡Mucho éxito hoy!",
+            f"Hola, {saludo_hora.lower()} 👋 Le saluda Andrea de *Mallas Tlaxcalli*. Andamos visitando y entregando pedidos de mallas y baleros para tortilladora en la zona de *{mun}*. Le dejo este mensaje breve por si en {ref_negocio} buscan proveedor directo de taller con envío sin costo. Si le interesa, me responde y le mando el catálogo rápido. ¡Que tenga muy buena venta!",
+            f"{saludo_hora}, un saludo cordial hasta *{mun}* 👋 Le escribe Andrea de *Mallas Tlaxcalli*. Nos dedicamos a fabricar mallas de acero y refacciones para tortilladora, entregando directo en su local. Quedamos a la orden para {ref_negocio} para cuando necesiten mantenimiento preventivo o alguna urgencia. ¿Quiere que le comparta precios y fotos de nuestro paquete? Quedo pendiente sin compromiso.",
+            f"Qué tal, {saludo_hora.lower()}, mucho gusto 👋 Soy Andrea de *Mallas Tlaxcalli*. Somos taller fabricante de mallas y baleros para tortilladora y esta semana traemos ruta por *{mun}*. Le dejamos nuestro WhatsApp por si en {ref_negocio} ocupan cotizar refacciones directo de fábrica y con pago contra entrega. Si gusta le envío fotos del kit cuando guste. ¡Saludos!"
         ]
         return saludos[pid % len(saludos)]
 
@@ -3052,6 +3084,8 @@ def obtener_candidato_envio_50(cliente_id: str = "mallas_tlaxcalli", forzar: boo
             "id_cliente_agencia": cid_filtro
         }
 
+    meta_diaria_actual = _obtener_meta_diaria_frio()
+    ESTADO_MOTOR_50_DIARIOS["meta_diaria"] = meta_diaria_actual
     hoy_prefijo = datetime.now().strftime("%Y-%m-%d")
     cur.execute(
         "SELECT COUNT(*) FROM bitacora_envios_wa WHERE fecha_hora LIKE ? AND LOWER(COALESCE(id_cliente_agencia, 'mallas_tlaxcalli')) = LOWER(?)",
@@ -3059,13 +3093,14 @@ def obtener_candidato_envio_50(cliente_id: str = "mallas_tlaxcalli", forzar: boo
     )
     enviados_hoy = cur.fetchone()[0]
 
-    if enviados_hoy >= ESTADO_MOTOR_50_DIARIOS["meta_diaria"]:
+    if enviados_hoy >= meta_diaria_actual:
         conn.close()
         return {
             "ok": False,
             "motivo": "META_DIARIA_50_COMPLETADA",
             "modelo_negocio": modelo_nicho,
             "enviados_hoy": enviados_hoy,
+            "meta_diaria": meta_diaria_actual,
             "id_cliente_agencia": cid_filtro
         }
 
@@ -3122,7 +3157,7 @@ def obtener_candidato_envio_50(cliente_id: str = "mallas_tlaxcalli", forzar: boo
         "municipio": municipio,
         "mensaje": mensaje_wa,
         "enviados_hoy": enviados_hoy,
-        "meta_diaria": ESTADO_MOTOR_50_DIARIOS["meta_diaria"]
+        "meta_diaria": meta_diaria_actual
     }
 
 
@@ -4977,7 +5012,7 @@ class PublicSafeHandler(BaseHTTPRequestHandler):
                 "total_reales_bd": len(bd_info["prospectos"]),
                 "bitacora_total": bd_info.get("bitacora_total", 0),
                 "bitacora_hoy": bd_info.get("bitacora_hoy", 0),
-                "meta_diaria_frio": ESTADO_MOTOR_50_DIARIOS["meta_diaria"],
+                "meta_diaria_frio": _obtener_meta_diaria_frio(),
                 "prospectos": bd_info["prospectos"],
                 "pedidos": bd_info["pedidos"],
                 "seguimientos": bd_info["seguimientos"],
@@ -5393,6 +5428,16 @@ class PublicSafeHandler(BaseHTTPRequestHandler):
                 ESTADO_MOTOR_50_DIARIOS["activo"] = False
                 guardar_config("motor_50_activo", "0")
 
+            if es_mallas and "meta_diaria" in data and str(data.get("meta_diaria")).strip().isdigit():
+                meta_req = max(1, int(str(data.get("meta_diaria")).strip()))
+                guardar_config("meta_diaria_frio", str(meta_req))
+                if data.get("solo_hoy", True):
+                    hoy_mx = (datetime.now(timezone.utc) - timedelta(hours=6)).strftime("%Y-%m-%d")
+                    guardar_config("meta_diaria_frio_fecha", hoy_mx)
+                else:
+                    guardar_config("meta_diaria_frio_fecha", "")
+                ESTADO_MOTOR_50_DIARIOS["meta_diaria"] = meta_req
+
             res_bridge = _llamar_bridge_wa("/control_motor", {
                 "cliente_id": cid_target,
                 "accion": accion or "reanudar_frio"
@@ -5401,6 +5446,7 @@ class PublicSafeHandler(BaseHTTPRequestHandler):
                 "ok": True,
                 "cliente_id": cid_target,
                 "activo": ESTADO_MOTOR_50_DIARIOS["activo"] if es_mallas else (not res_bridge.get("motorPausadoLocal", False)),
+                "meta_diaria": _obtener_meta_diaria_frio(),
                 "bridge": res_bridge
             })
             return
