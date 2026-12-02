@@ -420,7 +420,7 @@ def guardar_config(clave: str, valor: str):
 
 inicializar_tablas_ecosistema()
 
-META_DIARIA_FRIO = int(os.environ.get("META_DIARIA_FRIO", "30"))
+META_DIARIA_FRIO = int(os.environ.get("META_DIARIA_FRIO", "15"))
 
 
 def _obtener_meta_diaria_frio() -> int:

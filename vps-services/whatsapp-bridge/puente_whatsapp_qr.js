@@ -473,10 +473,10 @@ async function resolverJidWhatsApp(telRaw) {
 }
 
 function esHorarioComercialMexico() {
-  // Hora Ciudad de México fija (UTC-6): envíos en frío permitidos de 06:00 AM a 10:59 PM (cola nocturna diferida hasta 06:00 AM)
+  // Hora Ciudad de México fija (UTC-6): envíos en frío permitidos de 09:00 AM a 06:59 PM (calentamiento seguro de chip)
   const ahoraMx = new Date(Date.now() - 6 * 3600 * 1000);
   const horaMx = ahoraMx.getUTCHours();
-  return horaMx >= 6 && horaMx < 23;
+  return horaMx >= 9 && horaMx < 19;
 }
 
 async function activarCircuitBreakerFrio(motivoDetalle) {
