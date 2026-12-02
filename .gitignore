@@ -55,6 +55,8 @@ next-env.d.ts
 
 # backups locales y datos sensibles (no subir)
 /.backups/
+/_legacy_backup/
+_legacy_backup/
 
 # Python virtualenvs & bytecode
 venv/

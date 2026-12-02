@@ -4,15 +4,42 @@ const http = require('http');
 const https = require('https');
 const { execFileSync } = require('child_process');
 
+try {
+  require('dotenv').config();
+} catch (_) {}
+
+// Fallback ligero de lectura .env para contenedores sin paquete dotenv instalado
+(function cargarEnvFallback() {
+  if (process.env.MARKETING_BRIDGE_SECRET) return;
+  const candidatos = [
+    path.join(__dirname, '.env'),
+    path.join(__dirname, '..', '.env'),
+  ];
+  for (const rutaEnv of candidatos) {
+    try {
+      if (!fs.existsSync(rutaEnv)) continue;
+      const lineas = fs.readFileSync(rutaEnv, 'utf8').split(/\r?\n/);
+      for (const l of lineas) {
+        const limpia = l.trim();
+        if (!limpia || limpia.startsWith('#') || !limpia.includes('=')) continue;
+        const idx = limpia.indexOf('=');
+        const k = limpia.slice(0, idx).trim();
+        const v = limpia.slice(idx + 1).trim().replace(/^['"]|['"]$/g, '');
+        if (k && !process.env[k]) process.env[k] = v;
+      }
+    } catch (_) {}
+  }
+})();
+
 let ffmpegPath = 'ffmpeg';
 try {
   ffmpegPath = require('ffmpeg-static');
 } catch (_) {}
 
 const MARKETING_API_URL_LOCAL = process.env.MARKETING_API_URL || 'http://127.0.0.1:3010/api/whatsapp/v1/marketing';
-const MARKETING_API_URL_CLOUD = 'https://blitzr-studio.vercel.app/api/whatsapp/v1/marketing';
+const MARKETING_API_URL_CLOUD = process.env.MARKETING_API_URL_CLOUD || 'https://blitzr-vps.vercel.app/api/whatsapp/v1/marketing';
 const MARKETING_API_URL = MARKETING_API_URL_LOCAL;
-const MARKETING_API_SECRET = process.env.MARKETING_BRIDGE_SECRET || '';
+const MARKETING_API_SECRET = (process.env.MARKETING_BRIDGE_SECRET || '').trim();
 
 let ultimoDraftId = null;
 let ultimoVideoDraftId = null;
