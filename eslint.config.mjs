@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Código histórico de Mallas Tlaxcalli, solo referencia.
+    "legacy/**",
   ]),
 ]);
 

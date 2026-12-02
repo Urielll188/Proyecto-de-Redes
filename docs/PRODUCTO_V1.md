@@ -1,6 +1,6 @@
 # BLITZR — Especificación de producto v1
 
-Decisiones tomadas por el usuario el 2026-12-02. Este documento manda sobre `PROJECT.md` donde se contradigan.
+Decisiones tomadas por el usuario el 2026-12-02. Este documento manda sobre `legacy/PROJECT_v0.md` (antes `PROJECT.md`) donde se contradigan.
 
 ## Qué es
 Un solo servicio SaaS para **cualquier negocio** (emprendedores y empresas, de productos o de servicios) que automatiza su trabajo: buscar clientes, publicar contenido, vender por WhatsApp, dar seguimiento y administrar.
