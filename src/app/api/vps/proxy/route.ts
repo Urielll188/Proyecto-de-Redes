@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createClient } from '@/utils/supabase/server'
+import { getBusinessContext } from '@/lib/business/context'
 
 export const dynamic = 'force-dynamic'
 
@@ -24,17 +24,30 @@ const ALLOWED_POST_ENDPOINTS = [
   '/api/subir_foto_pau',
 ]
 
+/**
+ * El VPS actual es el bot de un solo negocio. Solo los miembros de ese negocio
+ * (VPS_LEGACY_BUSINESS_ID) pueden usar este proxy; el resto de negocios usará el motor multi-negocio.
+ */
+async function denyUnlessLegacyVpsOwner(): Promise<NextResponse | null> {
+  const ctx = await getBusinessContext()
+  if (!ctx) {
+    return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 })
+  }
+  const legacyBusinessId = process.env.VPS_LEGACY_BUSINESS_ID
+  if (!legacyBusinessId || ctx.business.id !== legacyBusinessId) {
+    return NextResponse.json({ ok: false, error: 'Este negocio no tiene acceso a este servidor' }, { status: 403 })
+  }
+  return null
+}
+
 function getVpsBaseUrl() {
   const url = process.env.VPS_API_URL || ''
   return url.replace(/\/+$/, '')
 }
 
 export async function GET(req: NextRequest) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) {
-    return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 })
-  }
+  const denied = await denyUnlessLegacyVpsOwner()
+  if (denied) return denied
 
   const endpoint = req.nextUrl.searchParams.get('endpoint') || '/api/datos_seguros'
   const cleanEndpoint = endpoint.split('?')[0]
@@ -94,11 +107,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) {
-    return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 })
-  }
+  const denied = await denyUnlessLegacyVpsOwner()
+  if (denied) return denied
 
   let body: any = {}
   try {

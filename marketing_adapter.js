@@ -9,7 +9,10 @@ const https = require('https');
 const { URL } = require('url');
 
 const MARKETING_API_URL = process.env.BLITZR_MARKETING_URL || 'http://localhost:3000/api/whatsapp/v1/marketing';
-const MARKETING_SECRET = process.env.MARKETING_BRIDGE_SECRET || 'blitzr_marketing_secure_key_2026';
+const MARKETING_SECRET = process.env.MARKETING_BRIDGE_SECRET;
+if (!MARKETING_SECRET) {
+  console.warn('[marketing_adapter] MARKETING_BRIDGE_SECRET no está configurada: las llamadas a la web serán rechazadas.');
+}
 
 /**
  * Realiza una petición POST JSON autenticada al endpoint de marketing de Blitzr Studio.

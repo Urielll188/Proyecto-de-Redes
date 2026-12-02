@@ -1,3 +1,4 @@
+import { isValidBridgeToken } from '@/lib/auth/bridge-token'
 import { NextRequest, NextResponse } from 'next/server'
 import { GoogleGenerativeAI } from '@google/generative-ai'
 import { prisma } from '@/lib/prisma'
@@ -32,8 +33,6 @@ function obtenerFotoLocalVps(indice: number = 0): Buffer | null {
   return null
 }
 
-const MARKETING_API_SECRET =
-  process.env.MARKETING_BRIDGE_SECRET || 'blitzr_marketing_secure_key_2026'
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '')
 
@@ -443,7 +442,7 @@ export async function GET(req: NextRequest) {
   const authHeader = req.headers.get('authorization')
   const token = authHeader?.replace('Bearer ', '') || req.nextUrl.searchParams.get('token')
 
-  if (token && token !== MARKETING_API_SECRET) {
+  if (token && !isValidBridgeToken(token)) {
     return NextResponse.json({ ok: false, error: 'Token inválido' }, { status: 401 })
   }
 
@@ -468,7 +467,7 @@ export async function POST(req: NextRequest) {
     const authHeader = req.headers.get('authorization')
     const token = authHeader?.replace('Bearer ', '') || req.nextUrl.searchParams.get('token')
 
-    if (token !== MARKETING_API_SECRET) {
+    if (!isValidBridgeToken(token)) {
       return NextResponse.json(
         { ok: false, error: 'No autorizado: token inválido' },
         { status: 401 }

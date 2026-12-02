@@ -14,8 +14,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Proyecto Redes - Automatización Social AI",
-  description: "Plataforma de automatización y distribución de contenido con IA",
+  title: "BLITZR IA — Estudio Creativo y Publicación Multicanal",
+  description:
+    "Plataforma multi-negocio de creación de contenido con IA, edición fotográfica de estudio y publicación directa en Instagram, Facebook, TikTok y WhatsApp.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

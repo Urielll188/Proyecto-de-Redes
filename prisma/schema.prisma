@@ -50,153 +50,170 @@ enum AccountStatus {
 }
 
 model User {
-  id                    String              @id @default(uuid())
-  email                 String              @unique
-  supabaseAuthId        String              @unique
+  id                    String    @id @default(uuid())
+  email                 String    @unique
+  supabaseAuthId        String    @unique
   name                  String?
   avatarUrl             String?
-  planType              PlanType            @default(FREE_TIER)
-  creditsBalance        Int                 @default(10)
-  stripeCustomerId      String?             @unique
+  planType              PlanType  @default(FREE_TIER)
+  creditsBalance        Int       @default(10)
+  stripeCustomerId      String?   @unique
   subscriptionExpiresAt DateTime?
-  
-  connectedAccounts     ConnectedAccount[]
-  socialAccounts        SocialAccount[]
-  publications          Publication[]
-  posts                 Post[]
-  creditTransactions    CreditTransaction[]
-  contentVaults         ContentVault[]
 
-  createdAt             DateTime            @default(now())
-  updatedAt             DateTime            @updatedAt
+  connectedAccounts  ConnectedAccount[]
+  socialAccounts     SocialAccount[]
+  publications       Publication[]
+  posts              Post[]
+  creditTransactions CreditTransaction[]
+  contentVaults      ContentVault[]
+  memberships        BusinessMember[]
+  sentInvites        BusinessInvite[]    @relation("InvitedBy")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([supabaseAuthId])
 }
 
 model CreditTransaction {
-  id              String          @id @default(uuid())
-  userId          String
-  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
-  amount          Int
-  balanceAfter    Int
-  type            TransactionType
-  description     String
-  
-  postId          String?
-  post            Post?           @relation(fields: [postId], references: [id], onDelete: SetNull)
+  id         String    @id @default(uuid())
+  userId     String
+  businessId String?
+  business   Business? @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  createdAt       DateTime        @default(now())
+  amount       Int
+  balanceAfter Int
+  type         TransactionType
+  description  String
+
+  postId String?
+  post   Post?   @relation(fields: [postId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
 
   @@index([userId, createdAt])
   @@index([type])
+  @@index([businessId])
 }
 
 model Post {
-  id                  String              @id @default(uuid())
-  userId              String
-  user                User                @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
-  rawMediaUrl         String
-  rawMediaType        String
-  rawPromptText       String?             @db.Text
-  rawAudioUrl         String?
-  
-  generatedCopies     Json?
-  approvedCopy        Json?
-  
-  status              PostStatus          @default(DRAFT)
-  scheduledFor        DateTime?
-  publishedAt         DateTime?
-  
-  creditTransactions  CreditTransaction[]
+  id         String    @id @default(uuid())
+  userId     String
+  businessId String?
+  business   Business? @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  createdAt           DateTime            @default(now())
-  updatedAt           DateTime            @updatedAt
+  rawMediaUrl   String
+  rawMediaType  String
+  rawPromptText String? @db.Text
+  rawAudioUrl   String?
+
+  generatedCopies Json?
+  approvedCopy    Json?
+
+  status       PostStatus @default(DRAFT)
+  scheduledFor DateTime?
+  publishedAt  DateTime?
+
+  creditTransactions CreditTransaction[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([userId, status])
   @@index([scheduledFor, status])
+  @@index([businessId])
 }
 
 model ConnectedAccount {
-  id                String           @id @default(uuid())
-  userId            String
-  user              User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  provider          SocialProvider
-  providerId        String           // ID de la Fan Page o de la cuenta de Instagram Business
-  accountName       String?          // Nombre visible de la página/cuenta
-  accessToken       String           // Token cifrado (AES-256-GCM)
-  pageAccessToken   String?          // Token de página permanente cifrado (AES-256-GCM)
-  expiresAt         DateTime?        // Expiración para Long-Lived User Tokens
-  status            AccountStatus    @default(ACTIVE)
-  createdAt         DateTime         @default(now())
-  updatedAt         DateTime         @updatedAt
-  publications      PublicationLog[]
+  id              String           @id @default(uuid())
+  userId          String
+  businessId      String?
+  business        Business?        @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider        SocialProvider
+  providerId      String // ID de la Fan Page o de la cuenta de Instagram Business
+  accountName     String? // Nombre visible de la página/cuenta
+  accessToken     String // Token cifrado (AES-256-GCM)
+  pageAccessToken String? // Token de página permanente cifrado (AES-256-GCM)
+  expiresAt       DateTime? // Expiración para Long-Lived User Tokens
+  status          AccountStatus    @default(ACTIVE)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  publications    PublicationLog[]
 
   @@unique([userId, provider, providerId])
   @@index([userId])
+  @@index([businessId])
 }
 
 model PublicationLog {
   id                 String           @id @default(uuid())
   connectedAccountId String
   account            ConnectedAccount @relation(fields: [connectedAccountId], references: [id], onDelete: Cascade)
-  contentUrl         String?          // URL del recurso multimedia si aplica
-  caption            String           // Texto del copy/guion publicado
-  externalId         String?          // ID devuelto por Meta tras la publicación
-  status             String           // SUCCESS, FAILED, RETRYING
-  errorMessage       String?          // Detalle si la API de Meta rebotó el post
-  metrics            Json?            // Métricas de alcance o interacción futuras
+  contentUrl         String? // URL del recurso multimedia si aplica
+  caption            String // Texto del copy/guion publicado
+  externalId         String? // ID devuelto por Meta tras la publicación
+  status             String // SUCCESS, FAILED, RETRYING
+  errorMessage       String? // Detalle si la API de Meta rebotó el post
+  metrics            Json? // Métricas de alcance o interacción futuras
   createdAt          DateTime         @default(now())
 
   @@index([connectedAccountId])
 }
 
 model ContentVault {
-  id                      String   @id @default(uuid())
+  id                      String    @id @default(uuid())
   userId                  String
-  user                    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  businessId              String?
+  business                Business? @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   topic                   String
   tone                    String
-  instagramCopy           String   @db.Text
-  tiktokScript            String   @db.Text
+  instagramCopy           String    @db.Text
+  tiktokScript            String    @db.Text
   imageUrl                String?
-  visualPrompt            String?  @db.Text
+  visualPrompt            String?   @db.Text
   bannerUrl               String?
-  targetAudience          String?  @db.Text
-  targetAudienceReasoning String?  @db.Text
-  postingTips             String?  @db.Text
-  postingTipsReasoning    String?  @db.Text
-  photoAdvice             String?  @db.Text
-  photoAdviceReasoning    String?  @db.Text
-  salesAngle              String?  @db.Text
-  salesAngleReasoning     String?  @db.Text
-  whatsappFicha           String?  @db.Text
-  whatsappPrecio          String?  @db.Text
-  whatsappConfianza       String?  @db.Text
-  createdAt               DateTime @default(now())
+  targetAudience          String?   @db.Text
+  targetAudienceReasoning String?   @db.Text
+  postingTips             String?   @db.Text
+  postingTipsReasoning    String?   @db.Text
+  photoAdvice             String?   @db.Text
+  photoAdviceReasoning    String?   @db.Text
+  salesAngle              String?   @db.Text
+  salesAngleReasoning     String?   @db.Text
+  whatsappFicha           String?   @db.Text
+  whatsappPrecio          String?   @db.Text
+  whatsappConfianza       String?   @db.Text
+  createdAt               DateTime  @default(now())
 
   @@index([userId, createdAt(sort: Desc)])
+  @@index([businessId])
 }
 
 model SocialAccount {
-  id              String    @id @default(uuid())
-  userId          String
-  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  provider        String    // "FACEBOOK", "INSTAGRAM" o "TIKTOK"
-  platformId      String    // ID de la página, cuenta de IG u open_id de TikTok
-  accountName     String?   // Nombre de la página, usuario (@ejemplo) o perfil de TikTok
-  accessToken     String    @db.Text
-  refreshToken    String?   @db.Text
-  tokenExpires    DateTime?
-  refreshExpires  DateTime?
-  scope           String?
-  isActive        Boolean   @default(true)
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  id             String    @id @default(uuid())
+  userId         String
+  businessId     String?
+  business       Business? @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider       String // "FACEBOOK", "INSTAGRAM" o "TIKTOK"
+  platformId     String // ID de la página, cuenta de IG u open_id de TikTok
+  accountName    String? // Nombre de la página, usuario (@ejemplo) o perfil de TikTok
+  accessToken    String    @db.Text
+  refreshToken   String?   @db.Text
+  tokenExpires   DateTime?
+  refreshExpires DateTime?
+  scope          String?
+  isActive       Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   @@unique([userId, provider, platformId])
   @@index([userId])
+  @@index([businessId])
 }
 
 enum PublishStatus {
@@ -221,12 +238,14 @@ enum MediaType {
 model Publication {
   id              String           @id @default(uuid())
   userId          String
+  businessId      String?
+  business        Business?        @relation(fields: [businessId], references: [id], onDelete: Cascade)
   title           String?
   caption         String?          @db.Text
   mediaType       MediaType        @default(VIDEO)
-  storagePath     String           // Ruta exacta en blitzr-vault: "userId/filename.mp4"
+  storagePath     String // Ruta exacta en blitzr-vault: "userId/filename.mp4"
   publicUrl       String           @db.Text
-  fileSize        Int?             // Tamaño en bytes para auditar storage
+  fileSize        Int? // Tamaño en bytes para auditar storage
   platforms       SocialPlatform[]
   status          PublishStatus    @default(PENDING)
   tiktokPublishId String?
@@ -235,10 +254,339 @@ model Publication {
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
 
-  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([status])
+  @@index([businessId])
 }
 
+// ============================================================================
+// NÚCLEO MULTI-NEGOCIO (docs/PRODUCTO_V1.md)
+// ============================================================================
 
+enum BusinessKind {
+  PRODUCTS
+  SERVICES
+  MIXED
+}
+
+enum MemberRole {
+  OWNER
+  ADMIN
+  SELLER
+  OPERATOR
+}
+
+enum OfferingType {
+  PRODUCT
+  SERVICE
+}
+
+enum ContactSource {
+  CAZADOR
+  ENTRANTE
+  MANUAL
+}
+
+enum ContactStage {
+  NUEVO
+  CONTACTADO
+  INTERESADO
+  NEGOCIANDO
+  CLIENTE
+  PERDIDO
+}
+
+enum MessageDirection {
+  ENTRANTE
+  SALIENTE
+}
+
+enum MessageAuthor {
+  CONTACTO
+  IA
+  HUMANO
+  SISTEMA
+}
+
+enum OrderStatus {
+  NUEVO
+  CONFIRMADO
+  EN_RUTA
+  ENTREGADO
+  PAGADO
+  CANCELADO
+}
+
+enum AppointmentStatus {
+  PENDIENTE
+  CONFIRMADA
+  COMPLETADA
+  CANCELADA
+  NO_ASISTIO
+}
+
+enum FollowUpStatus {
+  PENDIENTE
+  ENVIADO
+  CANCELADO
+}
+
+enum CampaignStatus {
+  BORRADOR
+  ACTIVA
+  PAUSADA
+  TERMINADA
+}
+
+model Business {
+  id             String       @id @default(uuid())
+  name           String
+  slug           String       @unique
+  nicheKey       String // clave de plantilla de giro (src/lib/business/niches.ts)
+  kind           BusinessKind @default(MIXED)
+  description    String?      @db.Text
+  tone           String?      @db.Text // tono de voz para la IA
+  serviceAreas   String[] // zonas que atiende
+  whatsappNumber String?
+  logoUrl        String?
+  brandColor     String?
+  timezone       String       @default("America/Mexico_City")
+  currency       String       @default("MXN")
+  enabledModules String[] // claves de src/lib/business/modules.ts
+  settings       Json         @default("{}") // config por módulo, validada con zod
+
+  // Facturación (por negocio)
+  planType              PlanType  @default(FREE_TIER)
+  creditsBalance        Int       @default(10)
+  stripeCustomerId      String?   @unique
+  subscriptionExpiresAt DateTime?
+
+  members            BusinessMember[]
+  invites            BusinessInvite[]
+  offerings          Offering[]
+  contacts           Contact[]
+  conversations      Conversation[]
+  orders             Order[]
+  appointments       Appointment[]
+  followUps          FollowUp[]
+  campaigns          Campaign[]
+  creditTransactions CreditTransaction[]
+  posts              Post[]
+  connectedAccounts  ConnectedAccount[]
+  contentVaults      ContentVault[]
+  socialAccounts     SocialAccount[]
+  publications       Publication[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model BusinessMember {
+  id         String     @id @default(uuid())
+  businessId String
+  business   Business   @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role       MemberRole @default(SELLER)
+  createdAt  DateTime   @default(now())
+
+  orders       Order[]       @relation("AssignedOrders")
+  appointments Appointment[] @relation("AssignedAppointments")
+  contacts     Contact[]     @relation("AssignedContacts")
+
+  @@unique([businessId, userId])
+  @@index([userId])
+}
+
+model BusinessInvite {
+  id          String     @id @default(uuid())
+  businessId  String
+  business    Business   @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  email       String
+  role        MemberRole @default(SELLER)
+  tokenHash   String     @unique
+  invitedById String
+  invitedBy   User       @relation("InvitedBy", fields: [invitedById], references: [id], onDelete: Cascade)
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  createdAt   DateTime   @default(now())
+
+  @@index([businessId])
+  @@index([email])
+}
+
+model Offering {
+  id              String       @id @default(uuid())
+  businessId      String
+  business        Business     @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  type            OfferingType @default(PRODUCT)
+  name            String
+  description     String?      @db.Text
+  price           Decimal      @db.Decimal(12, 2)
+  compareAtPrice  Decimal?     @db.Decimal(12, 2) // precio de referencia ("en otro lado cuesta...")
+  durationMinutes Int? // servicios
+  imageUrls       String[]
+  details         Json? // componentes, especificaciones, etc.
+  isActive        Boolean      @default(true)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  orderItems   OrderItem[]
+  appointments Appointment[]
+
+  @@index([businessId, isActive])
+}
+
+model Contact {
+  id             String          @id @default(uuid())
+  businessId     String
+  business       Business        @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  phone          String // E.164 sin "+", ej. 5215512345678
+  name           String?
+  companyName    String?
+  address        String?
+  area           String?
+  source         ContactSource   @default(ENTRANTE)
+  stage          ContactStage    @default(NUEVO)
+  tags           String[]
+  notes          String?         @db.Text
+  mapsUrl        String?
+  optedOut       Boolean         @default(false) // dijo "BAJA": nunca volver a escribirle
+  optedOutAt     DateTime?
+  lastInboundAt  DateTime?
+  lastOutboundAt DateTime?
+  assignedToId   String?
+  assignedTo     BusinessMember? @relation("AssignedContacts", fields: [assignedToId], references: [id], onDelete: SetNull)
+  campaignId     String?
+  campaign       Campaign?       @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  conversations Conversation[]
+  orders        Order[]
+  appointments  Appointment[]
+  followUps     FollowUp[]
+
+  @@unique([businessId, phone])
+  @@index([businessId, stage])
+}
+
+model Conversation {
+  id         String   @id @default(uuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  contactId  String
+  contact    Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  aiEnabled  Boolean  @default(true) // la vendedora IA responde; false = lo atiende un humano
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  messages Message[]
+
+  @@unique([businessId, contactId])
+}
+
+model Message {
+  id             String           @id @default(uuid())
+  conversationId String
+  conversation   Conversation     @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  direction      MessageDirection
+  author         MessageAuthor
+  body           String?          @db.Text
+  mediaUrl       String?
+  mediaType      String?
+  externalId     String? // id de WhatsApp
+  createdAt      DateTime         @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+model Order {
+  id           String          @id @default(uuid())
+  businessId   String
+  business     Business        @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  contactId    String
+  contact      Contact         @relation(fields: [contactId], references: [id], onDelete: Restrict)
+  status       OrderStatus     @default(NUEVO)
+  total        Decimal         @db.Decimal(12, 2)
+  deliveryInfo Json? // datos de entrega que pide el negocio
+  assignedToId String?
+  assignedTo   BusinessMember? @relation("AssignedOrders", fields: [assignedToId], references: [id], onDelete: SetNull)
+  commission   Decimal?        @db.Decimal(12, 2)
+  notes        String?         @db.Text
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  items OrderItem[]
+
+  @@index([businessId, status])
+}
+
+model OrderItem {
+  id         String    @id @default(uuid())
+  orderId    String
+  order      Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  offeringId String?
+  offering   Offering? @relation(fields: [offeringId], references: [id], onDelete: SetNull)
+  name       String // copia del nombre al momento de la venta
+  unitPrice  Decimal   @db.Decimal(12, 2)
+  quantity   Int       @default(1)
+}
+
+model Appointment {
+  id           String            @id @default(uuid())
+  businessId   String
+  business     Business          @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  contactId    String
+  contact      Contact           @relation(fields: [contactId], references: [id], onDelete: Restrict)
+  offeringId   String?
+  offering     Offering?         @relation(fields: [offeringId], references: [id], onDelete: SetNull)
+  startsAt     DateTime
+  endsAt       DateTime
+  status       AppointmentStatus @default(PENDIENTE)
+  assignedToId String?
+  assignedTo   BusinessMember?   @relation("AssignedAppointments", fields: [assignedToId], references: [id], onDelete: SetNull)
+  notes        String?           @db.Text
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  @@index([businessId, startsAt])
+}
+
+model FollowUp {
+  id         String         @id @default(uuid())
+  businessId String
+  business   Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  contactId  String
+  contact    Contact        @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  ruleKey    String // regla que lo generó, ej. "visto_24h"
+  dueAt      DateTime
+  status     FollowUpStatus @default(PENDIENTE)
+  sentAt     DateTime?
+  createdAt  DateTime       @default(now())
+
+  @@index([status, dueAt])
+  @@index([businessId])
+}
+
+model Campaign {
+  id              String         @id @default(uuid())
+  businessId      String
+  business        Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  name            String
+  targetNiche     String // a quién busca el cazador, ej. "tortillerías"
+  targetAreas     String[]
+  messageTemplate String         @db.Text
+  dailyLimit      Int            @default(20)
+  status          CampaignStatus @default(BORRADOR)
+  riskAcceptedAt  DateTime? // el dueño aceptó el riesgo de bloqueo del envío automático
+  riskAcceptedBy  String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  contacts Contact[]
+
+  @@index([businessId, status])
+}
