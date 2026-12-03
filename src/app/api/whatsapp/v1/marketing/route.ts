@@ -1,8 +1,8 @@
-import { isValidBridgeToken } from '@/lib/auth/bridge-token'
 import { NextRequest, NextResponse } from 'next/server'
 import { GoogleGenerativeAI } from '@google/generative-ai'
 import { prisma } from '@/lib/prisma'
 import { getValidTikTokAccessToken } from '@/lib/tiktok/token-service'
+import crypto from 'crypto'
 import sharp from 'sharp'
 import fs from 'fs'
 import path from 'path'
@@ -33,6 +33,16 @@ function obtenerFotoLocalVps(indice: number = 0): Buffer | null {
   return null
 }
 
+function verificarTokenMarketingSeguro(
+  tokenRecibido: string | null | undefined,
+  secretoEsperado: string
+): boolean {
+  if (!tokenRecibido || !secretoEsperado) return false
+  const bufRecibido = Buffer.from(tokenRecibido, 'utf8')
+  const bufEsperado = Buffer.from(secretoEsperado, 'utf8')
+  if (bufRecibido.byteLength !== bufEsperado.byteLength) return false
+  return crypto.timingSafeEqual(bufRecibido, bufEsperado)
+}
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '')
 
@@ -439,11 +449,20 @@ Devuelve ÚNICAMENTE un JSON válido (sin acentos en los titulares para máxima 
 }
 
 export async function GET(req: NextRequest) {
-  const authHeader = req.headers.get('authorization')
-  const token = authHeader?.replace('Bearer ', '') || req.nextUrl.searchParams.get('token')
+  const marketingSecret = (process.env.MARKETING_BRIDGE_SECRET || '').trim()
+  if (!marketingSecret) {
+    return NextResponse.json(
+      { ok: false, error: 'Configuración incompleta: MARKETING_BRIDGE_SECRET no definido' },
+      { status: 500 }
+    )
+  }
 
-  if (token && !isValidBridgeToken(token)) {
-    return NextResponse.json({ ok: false, error: 'Token inválido' }, { status: 401 })
+  const authHeader = req.headers.get('authorization') || ''
+  const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : ''
+  const token = bearerToken || (req.nextUrl.searchParams.get('token') || '').trim()
+
+  if (!verificarTokenMarketingSeguro(token, marketingSecret)) {
+    return NextResponse.json({ ok: false, error: 'No autorizado: token inválido' }, { status: 401 })
   }
 
   return NextResponse.json({
@@ -464,10 +483,19 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const authHeader = req.headers.get('authorization')
-    const token = authHeader?.replace('Bearer ', '') || req.nextUrl.searchParams.get('token')
+    const marketingSecret = (process.env.MARKETING_BRIDGE_SECRET || '').trim()
+    if (!marketingSecret) {
+      return NextResponse.json(
+        { ok: false, error: 'Configuración incompleta: MARKETING_BRIDGE_SECRET no definido' },
+        { status: 500 }
+      )
+    }
 
-    if (!isValidBridgeToken(token)) {
+    const authHeader = req.headers.get('authorization') || ''
+    const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : ''
+    const token = bearerToken || (req.nextUrl.searchParams.get('token') || '').trim()
+
+    if (!verificarTokenMarketingSeguro(token, marketingSecret)) {
       return NextResponse.json(
         { ok: false, error: 'No autorizado: token inválido' },
         { status: 401 }

@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { getBusinessContext } from '@/lib/business/context'
 import { can } from '@/lib/business/permissions'
 import { WhatsappConnectClient } from '@/components/dashboard/whatsapp/WhatsappConnectClient'
+import { DossierPdfUploadCard } from '@/components/dashboard/DossierPdfUploadCard'
 
 export const dynamic = 'force-dynamic'
 
@@ -17,5 +18,12 @@ export default async function WhatsappPage() {
     )
   }
 
-  return <WhatsappConnectClient businessName={ctx.business.name} />
+  return (
+    <div className="space-y-6">
+      <WhatsappConnectClient businessName={ctx.business.name} />
+      <div className="mx-auto max-w-xl px-6 pb-6">
+        <DossierPdfUploadCard />
+      </div>
+    </div>
+  )
 }

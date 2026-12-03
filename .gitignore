@@ -1,7 +1,8 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
 # dependencies
-/node_modules
+node_modules/
+**/node_modules/
 /.pnp
 .pnp.*
 .yarn/*
@@ -34,6 +35,9 @@ yarn-error.log*
 .env
 .env*
 .env*.local
+*.env
+!.env.example
+!**/.env.example
 
 # vercel
 .vercel
@@ -51,7 +55,70 @@ next-env.d.ts
 
 # backups locales y datos sensibles (no subir)
 /.backups/
-*.db
+/_legacy_backup/
+_legacy_backup/
+
+# Python virtualenvs & bytecode
+venv/
+.venv/
+**/venv/
+**/.venv/
 __pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Private keys & secrets
+*.key
+*.p12
+*.pfx
+*.crt
+*.der
+*.keystore
+*.ppk
+id_rsa*
+id_ed25519*
+id_ecdsa*
+*client_secret*
+secret.*
+secrets.*
+!src/**/secret.ts
+!src/**/secret.tsx
+!src/**/secrets.ts
+!src/**/secrets.tsx
+*.secret
+*credentials*.json
+*service-account*.json
+
+# Local databases
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite*
+
+# WhatsApp sessions, auth, secrets & QR artifacts
+vps-services/**/*auth*
+vps-services/**/*session*
+vps-services/**/*secret*
+vps-services/**/*.qr*
+vps-services/**/*qr*.png
+vps-services/**/*qr*.svg
+vps-services/**/*qr*.jpg
+vps-services/**/*qr*.jpeg
+*auth_info*
+*baileys*auth*
+*baileys*store*
+*sesion_whatsapp*
+*wa_session*
+session.json
+session_store*
+creds.json
+*.qr
+*.qr.*
+qr.*
+qr_*.*
+qrcode*
+*qr_code*
+*qr-code*
 
 !.env.example
