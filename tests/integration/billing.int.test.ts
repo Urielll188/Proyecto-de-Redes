@@ -35,7 +35,7 @@ describe.skipIf(!url)('facturación por negocio (integración)', async () => {
   it('solo el dueño ve la cuenta de facturación; un vendedor o un extraño no', async () => {
     const owner = await prisma.user.create({ data: { email: `${tag}-a@x.com`, supabaseAuthId: `${tag}-a` } })
     const seller = await prisma.user.create({ data: { email: `${tag}-s@x.com`, supabaseAuthId: `${tag}-s` } })
-    const stranger = await prisma.user.create({ data: { email: `${tag}-z@x.com`, supabaseAuthId: `${tag}-z` } })
+    await prisma.user.create({ data: { email: `${tag}-z@x.com`, supabaseAuthId: `${tag}-z` } })
     const b = await createBusiness(prisma, owner.id, { name: `${tag} Taller`, nicheKey: 'taller' })
     await prisma.businessMember.create({ data: { businessId: b.id, userId: seller.id, role: 'SELLER' } })
 

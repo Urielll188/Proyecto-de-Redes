@@ -379,8 +379,9 @@ model Business {
   socialAccounts     SocialAccount[]
   publications       Publication[]
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  whatsappInstance WhatsappInstance?
 }
 
 model BusinessMember {
@@ -444,6 +445,7 @@ model Contact {
   businessId     String
   business       Business        @relation(fields: [businessId], references: [id], onDelete: Cascade)
   phone          String // E.164 sin "+", ej. 5215512345678
+  whatsappJid    String? // destino exacto en WhatsApp (@s.whatsapp.net o @lid)
   name           String?
   companyName    String?
   address        String?
@@ -500,6 +502,7 @@ model Message {
   externalId     String? // id de WhatsApp
   createdAt      DateTime         @default(now())
 
+  @@unique([conversationId, externalId])
   @@index([conversationId, createdAt])
 }
 
@@ -589,4 +592,25 @@ model Campaign {
   contacts Contact[]
 
   @@index([businessId, status])
+}
+
+enum WhatsappStatus {
+  DESCONECTADO
+  ESPERANDO_QR
+  CONECTADO
+}
+
+/// Sesión de WhatsApp del negocio en Evolution API (una por negocio).
+model WhatsappInstance {
+  id           String         @id @default(uuid())
+  businessId   String         @unique
+  business     Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  instanceName String         @unique // nombre en Evolution API
+  status       WhatsappStatus @default(DESCONECTADO)
+  phone        String? // número conectado
+  lastQr       String?        @db.Text // último QR (data URL) mientras se espera el escaneo
+  lastQrAt     DateTime?
+  connectedAt  DateTime?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
 }

@@ -12,21 +12,32 @@ Ningún negocio está escrito en el código. Mallas Tlaxcalli deja de existir en
 | Cuentas | **Negocio con dueño + empleados.** Un `Business` tiene miembros con roles (`OWNER`, `ADMIN`, `SELLER`, `OPERATOR`). El dueño invita empleados. Un usuario puede pertenecer a más de un negocio. |
 | Nichos | Plataforma **modular**. Al registrarse, el negocio elige su giro; una **plantilla de giro** activa los módulos y configura textos, campos y flujos. El dueño puede activar/desactivar módulos. |
 | Módulos v1 | Marketing y publicación · Vendedora IA en WhatsApp · Seguimiento de clientes · Cazador de prospectos · Pedidos/Entregas (productos) · Agenda (servicios) · Administración (ventas, comisiones, reportes). |
-| WhatsApp | **QR no oficial** (Baileys), una sesión por negocio. |
+| WhatsApp | **QR no oficial** vía **Evolution API v2** (ya instalada en el VPS, stack `agencia_topdiegozc`). Una instancia por negocio. Decidido 2026-12-03: no se programa un motor propio de sesiones. |
 | Cazador | **Envío automático con límites**: tope diario configurable, pausas aleatorias, verificación `onWhatsApp()`, horario laboral, palabra de baja ("BAJA") que se respeta siempre, calentamiento gradual de números nuevos. El dueño acepta el riesgo de bloqueo al activarlo. |
-| Infraestructura | **Web en Vercel** (Next.js) + **motor en VPS** (Node, Docker) para sesiones WhatsApp 24/7, colas y tareas programadas. Postgres y Storage en Supabase. |
+| Infraestructura | **Web en Vercel** (Next.js) + **Evolution API en el VPS** (sesiones WhatsApp 24/7). La lógica (vendedora, seguimiento, cazador) vive en la web; las tareas programadas corren con Vercel Cron. Postgres y Storage en Supabase. |
 | Cobro | **Plan mensual + créditos de IA.** Los créditos y el plan pertenecen al **negocio**, no al usuario. |
 
 ## Arquitectura
 ```
-Vercel (Next.js)                         VPS (Docker)
- ├─ Panel por negocio (roles)             └─ services/engine
- ├─ API /api/*  ──── HTTP firmado (HMAC) ──►   ├─ Sesiones WhatsApp (1 por negocio)
- ├─ Stripe (plan + créditos)  ◄── webhook ─    ├─ Vendedora IA / Seguimiento
- └─ IA (Gemini) contenido                      ├─ Cazador (búsqueda + envío con límites)
-            │                                  └─ Programador (publicaciones, recordatorios)
-            └────────── Supabase Postgres + Storage ──────────┘
+Vercel (Next.js)                                        VPS (Easypanel)
+ ├─ Panel por negocio (roles)                            └─ Evolution API v2
+ ├─ /api/whatsapp/instance  ── apikey ──────────────────►    ├─ 1 instancia por negocio (QR)
+ │    (conectar, QR, estado, desconectar)                    └─ envía / recibe mensajes
+ ├─ /api/whatsapp/webhook/{negocio}/{token} ◄── eventos ──┘
+ │    └─ guarda contacto + conversación → Vendedora IA (Gemini) → responde por Evolution
+ ├─ Stripe (plan + créditos por negocio) ◄── webhook
+ └─ Cron (seguimientos, cazador con límites, publicaciones programadas)
+            │
+            └────────── Supabase Postgres + Storage
 ```
+
+### Flujo de un mensaje de WhatsApp
+1. Evolution manda el evento al webhook del negocio. La URL lleva un token HMAC (`WHATSAPP_WEBHOOK_SECRET`): nadie puede inyectar mensajes de otro negocio.
+2. Se guarda contacto, conversación y mensaje (sin duplicados si Evolution reintenta).
+3. "BAJA" → el contacto queda dado de baja y se cancelan sus seguimientos. Siempre se respeta.
+4. Si una persona del negocio contesta desde su teléfono, la IA se pausa en ese chat.
+5. Si el módulo `ventas_ia` está activo y hay créditos: se cobra 1 crédito y la vendedora responde **solo con el catálogo** del negocio. Pide los datos de cierre del giro.
+6. Cuando tiene todos los datos o el cliente pide a una persona → pasa a humano, deja un resumen en el contacto y lo marca `NEGOCIANDO`.
 
 ## Modelo de datos (núcleo)
 - `Business`: nombre, giro (`nicheKey`), tipo (`PRODUCTS` | `SERVICES` | `MIXED`), descripción, tono de voz, zonas, WhatsApp, logo, color, módulos activos, plan, créditos, configuración de cada módulo (JSON validado con zod).

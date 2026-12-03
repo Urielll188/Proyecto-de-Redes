@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Sparkles, Archive, CreditCard, Share2 } from 'lucide-react'
+import { Sparkles, Archive, CreditCard, Share2, MessageCircle } from 'lucide-react'
 
 interface SidebarProps {
   userEmail: string
@@ -18,6 +18,7 @@ export function DashboardSidebar({ userEmail, userName, creditsBalance, vaultCou
     { name: 'Generador AI', href: '/dashboard', icon: Sparkles },
     { name: 'Bóveda de Contenido', href: '/dashboard/history', icon: Archive },
     { name: 'Canales Conectados', href: '/dashboard/channels', icon: Share2 },
+    { name: 'WhatsApp', href: '/dashboard/whatsapp', icon: MessageCircle },
     { name: 'Créditos y Facturación', href: '/dashboard/billing', icon: CreditCard },
   ]
 
