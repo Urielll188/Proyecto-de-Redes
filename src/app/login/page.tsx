@@ -25,8 +25,6 @@ export default function LoginPage() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const mousePos = useRef({ x: 0, y: 0, targetX: 0, targetY: 0 })
 
-  const supabase = createClient()
-
   // Manejador OAuth oficial conservado al 100%
   const handleGoogleLogin = async () => {
     setIsLoading(true)
@@ -45,10 +43,19 @@ export default function LoginPage() {
     }, 450)
 
     setTimeout(async () => {
+      const searchParams =
+        typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null
+      const rawNext = searchParams?.get('next') ?? ''
+      const safeNext = rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : ''
+      const callbackUrl = `${typeof window !== 'undefined' ? window.location.origin : ''}/auth/callback${
+        safeNext ? `?next=${encodeURIComponent(safeNext)}` : ''
+      }`
+
+      const supabase = createClient()
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: `${typeof window !== 'undefined' ? window.location.origin : ''}/auth/callback`,
+          redirectTo: callbackUrl,
         },
       })
 
