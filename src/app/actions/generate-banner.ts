@@ -3,8 +3,11 @@
 import { createClient } from '@/utils/supabase/server'
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
+import { refundCredits, type Charge } from '@/lib/billing/ai-credits'
+import { chargeActiveBusiness } from '@/lib/billing/with-credits'
 
 export async function generateBannerAction(contentId: string) {
+  let charge: Charge | null = null
   try {
     const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
@@ -13,19 +16,20 @@ export async function generateBannerAction(contentId: string) {
 
     const dbUser = await prisma.user.findUnique({
       where: { supabaseAuthId: user.id },
-      select: { id: true, creditsBalance: true },
+      select: { id: true },
     })
 
     if (!dbUser) return { success: false, message: 'Usuario no encontrado' }
-    if (dbUser.creditsBalance < 2) {
-      return { success: false, message: 'Créditos insuficientes (Requiere 2 créditos)' }
-    }
 
     const campaign = await prisma.contentVault.findFirst({
       where: { id: contentId, userId: dbUser.id },
     })
 
     if (!campaign) return { success: false, message: 'Campaña no encontrada' }
+
+    const result = await chargeActiveBusiness(2, `Pancarta: "${campaign.topic.slice(0, 30)}"`)
+    if (!result.charge) return { success: false, message: result.error }
+    charge = result.charge
 
     // 1. Obtener la imagen compuesta desde el endpoint de OG
     const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
@@ -59,27 +63,10 @@ export async function generateBannerAction(contentId: string) {
       .from('product-images')
       .getPublicUrl(fileName)
 
-    // 3. Transacción Atómica: Cobro, Registro en Ledger y Guardado en Bóveda
-    await prisma.$transaction(async (tx) => {
-      await tx.user.update({
-        where: { id: dbUser.id },
-        data: { creditsBalance: { decrement: 2 } },
-      })
-
-      await tx.creditTransaction.create({
-        data: {
-          userId: dbUser.id,
-          amount: -2,
-          balanceAfter: dbUser.creditsBalance - 2,
-          type: 'USAGE',
-          description: `Diseño de Pancarta Visual: "${campaign.topic.slice(0, 30)}"`,
-        },
-      })
-
-      await tx.contentVault.update({
-        where: { id: contentId },
-        data: { bannerUrl: storedBannerUrl },
-      })
+    // 3. Guardado en Bóveda (el cobro ya se hizo antes de llamar a la IA)
+    await prisma.contentVault.update({
+      where: { id: contentId },
+      data: { bannerUrl: storedBannerUrl },
     })
 
     revalidatePath(`/dashboard/${contentId}`)
@@ -91,6 +78,7 @@ export async function generateBannerAction(contentId: string) {
       message: '¡Pancarta visual diseñada y guardada en la bóveda!' 
     }
   } catch (error: any) {
+    if (charge) await refundCredits(prisma, charge)
     console.error('Error en generateBannerAction:', error)
     return { success: false, message: error.message || 'Error al procesar la pancarta' }
   }

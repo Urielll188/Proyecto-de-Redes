@@ -1,202 +1,141 @@
-import { createClient } from '@/utils/supabase/server'
-import { prisma } from '@/lib/prisma'
-import { redirect } from 'next/navigation'
+import type { CSSProperties, ReactNode } from 'react'
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
+import { CopyButton } from '@/components/dashboard/CopyButton'
+import { getBusinessContext } from '@/lib/business/context'
+import { prisma } from '@/lib/prisma'
 
-// Forzar lectura en tiempo real desde la BD, cero caché
 export const dynamic = 'force-dynamic'
 
-interface PageProps {
-  searchParams: Promise<{ [key: string]: string | string[] | undefined }> | { [key: string]: string | string[] | undefined }
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://blitzr.ngssgr.easypanel.host'
+
+function Card({ color, title, status, children }: { color: string; title: string; status: ReactNode; children: ReactNode }) {
+  return (
+    <section className="rounded-[28px] border border-line bg-surface/90 p-[18px] sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <h2 className="font-display text-xl font-extrabold text-foreground">{title}</h2>
+        <span className="bz-tint rounded-full px-3 py-1 text-xs font-bold" style={{ '--c': color } as CSSProperties}>
+          {status}
+        </span>
+      </div>
+      <div className="mt-3 space-y-3 text-sm text-muted">{children}</div>
+    </section>
+  )
 }
 
-export default async function ChannelsPage({ searchParams }: PageProps) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+const BUTTON = 'bz-press inline-flex min-h-12 items-center justify-center rounded-full bg-foreground px-6 text-sm font-extrabold text-background'
 
-  if (!user) redirect('/login')
+export default async function ChannelsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const ctx = await getBusinessContext()
+  if (!ctx) redirect('/onboarding')
+  const params = await searchParams
+  const error = typeof params.error === 'string' ? params.error : null
+  const success = typeof params.success === 'string' || typeof params.status === 'string'
 
-  // Resolver searchParams compatible con Next.js 14, 15 y 16
-  const resolvedParams = await Promise.resolve(searchParams)
-  const errorParam = typeof resolvedParams?.error === 'string' ? resolvedParams.error : null
-  const successParam = typeof resolvedParams?.success === 'string' ? resolvedParams.success : null
-  const statusParam = typeof resolvedParams?.status === 'string' ? resolvedParams.status : null
-
-  const isTikTokSuccess = successParam === 'tiktok_connected' || statusParam === 'tiktok_connected'
-  const isTikTokError = errorParam === 'tiktok_failed' || Boolean(errorParam && errorParam.includes('tiktok'))
-
-  const dbUser = await prisma.user.findUnique({
-    where: { supabaseAuthId: user.id },
-    include: { socialAccounts: true }
-  })
-
-  if (!dbUser) redirect('/login')
-
-  const accounts = dbUser.socialAccounts || []
-  const fbAccount = accounts.find((a) => a.provider === 'FACEBOOK')
-  const igAccount = accounts.find((a) => a.provider === 'INSTAGRAM')
-
-  // Consultar cuenta de TikTok en Prisma usando el mismo identificador de usuario
-  const tiktokAccount = await prisma.socialAccount.findFirst({
-    where: {
-      userId: dbUser.id,
-      provider: 'TIKTOK',
-    },
-  })
-
-  // Caso clave: El login fue exitoso en Meta pero no devolvió ninguna página/IG
-  const hasNoAccounts = successParam && !isTikTokSuccess && accounts.length === 0
+  const [accounts, offeringsWithPhoto, whatsapp] = await Promise.all([
+    prisma.socialAccount.findMany({ where: { userId: ctx.user.id }, select: { provider: true, accountName: true } }),
+    prisma.offering.count({ where: { businessId: ctx.business.id, isActive: true, NOT: { imageUrls: { isEmpty: true } } } }),
+    prisma.whatsappInstance.findFirst({ where: { businessId: ctx.business.id }, select: { status: true } }),
+  ])
+  const fb = accounts.find((a) => a.provider === 'FACEBOOK')
+  const ig = accounts.find((a) => a.provider === 'INSTAGRAM')
+  const tiktok = accounts.find((a) => a.provider === 'TIKTOK')
+  const metaReady = Boolean(process.env.META_APP_ID && process.env.META_APP_SECRET)
+  const feedUrl = `${APP_URL}/t/${ctx.business.slug}/catalogo.csv`
+  const waConnected = whatsapp?.status === 'CONECTADO'
 
   return (
-    <div className="max-w-4xl mx-auto p-6 space-y-6">
-      {/* Sistema de Diagnóstico / Alertas post-OAuth */}
-      {errorParam && (
-        <div className="p-4 bg-red-950/40 border border-red-800/60 text-red-300 rounded-xl text-sm font-medium">
-          ⚠️ {isTikTokError 
-            ? 'No se pudo completar la vinculación con TikTok. Por favor, intenta de nuevo.' 
-            : `Error en la conexión: ${errorParam} (Revisa los logs en la terminal de tu servidor).`}
-        </div>
+    <div className="mx-auto max-w-4xl space-y-6">
+      <header>
+        <p className="text-sm text-muted">{ctx.business.name}</p>
+        <h1 className="font-display text-[clamp(28px,8vw,40px)] font-extrabold leading-tight tracking-[-0.035em] text-foreground">
+          Redes sociales
+        </h1>
+        <p className="mt-1 max-w-xl text-sm text-muted">Dónde vendes y qué está conectado a BLITZR.</p>
+      </header>
+
+      {error && (
+        <p className="bz-tint rounded-[18px] px-4 py-3 text-sm font-semibold" style={{ '--c': '#ff5fa2' } as CSSProperties}>
+          No se pudo conectar la cuenta. Intenta de nuevo; si sigue fallando, avísale a Claude.
+        </p>
+      )}
+      {success && !error && (
+        <p className="bz-tint rounded-[18px] px-4 py-3 text-sm font-semibold" style={{ '--c': '#5eead4' } as CSSProperties}>
+          Cuenta conectada.
+        </p>
       )}
 
-      {isTikTokSuccess && (
-        <div className="p-4 bg-emerald-950/40 border border-emerald-800/60 text-emerald-300 rounded-xl text-sm font-medium">
-          ✅ ¡Cuenta de TikTok vinculada con éxito!
-        </div>
-      )}
-
-      {hasNoAccounts && (
-        <div className="p-4 bg-amber-950/40 border border-amber-800/60 text-amber-300 rounded-xl text-sm space-y-1">
-          <p className="font-bold">⚠️ Conexión exitosa, pero no detectamos Páginas de Facebook ni cuentas de Instagram.</p>
-          <p className="text-xs text-amber-400/80">
-            Meta requiere que administres al menos una <strong>Página de Facebook</strong> y que tu cuenta de Instagram esté en modo <strong>Profesional (Creador o Empresa)</strong> vinculada a esa página.
-          </p>
-        </div>
-      )}
-
-      {successParam && !isTikTokSuccess && accounts.length > 0 && (
-        <div className="p-4 bg-emerald-950/40 border border-emerald-800/60 text-emerald-300 rounded-xl text-sm font-medium">
-          ✅ ¡Cuentas vinculadas y listas para publicar!
-        </div>
-      )}
-
-      <div className="flex items-center justify-between border-b border-zinc-800/80 pb-4">
-        <div>
-          <h1 className="text-2xl font-bold text-white tracking-tight">Canales Conectados</h1>
-          <p className="text-xs text-zinc-400">Vincula tu línea de WhatsApp comercial y tus redes sociales en un solo lugar.</p>
-        </div>
-        <Link className="text-xs text-blue-400 hover:text-blue-300 font-medium transition" href="/dashboard">
-          ← Volver al Dashboard
+      <Card color={waConnected ? '#5eead4' : '#ffd36b'} title="WhatsApp" status={waConnected ? 'Conectado' : 'Sin conectar'}>
+        <p>La vendedora IA contesta a tus clientes y les da seguimiento.</p>
+        <Link href="/dashboard/whatsapp" className={BUTTON}>
+          {waConnected ? 'Ver mi WhatsApp' : 'Conectar con QR'}
         </Link>
-      </div>
+      </Card>
 
-      {/* WhatsApp Multi-Session Self-Service Connection Card */}
-      <Link
-        href="/dashboard/whatsapp"
-        className="block rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-5 text-sm text-emerald-200 hover:bg-emerald-500/15"
+      <Card color={offeringsWithPhoto ? '#5eead4' : '#ffd36b'} title="Catálogo en Facebook e Instagram" status={`${offeringsWithPhoto} productos con foto`}>
+        <p>
+          Con este enlace tus productos aparecen en la tienda de tu Página de Facebook y de Instagram, y los puedes usar en anuncios. Facebook lo vuelve a
+          leer cada día: si cambias un precio aquí, allá se actualiza solo.
+        </p>
+        <p className="break-all rounded-[16px] border border-line bg-raised px-4 py-3 font-mono text-sm text-foreground">{feedUrl}</p>
+        <div className="flex flex-wrap gap-2">
+          <CopyButton text={feedUrl} />
+          <a
+            href="https://business.facebook.com/commerce"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="bz-press inline-flex min-h-11 items-center rounded-full border border-line bg-raised px-4 text-sm font-bold text-foreground"
+          >
+            Abrir Commerce Manager ↗
+          </a>
+        </div>
+        <details>
+          <summary className="cursor-pointer font-bold text-foreground">Cómo ponerlo (una sola vez, 5 minutos)</summary>
+          <ol className="mt-2 list-decimal space-y-1.5 pl-5">
+            <li>Abre Commerce Manager con tu cuenta de Facebook y elige “Agregar catálogo”, tipo “Comercio electrónico”.</li>
+            <li>En “Agregar productos” elige “Lista de datos” y luego “Actualizaciones programadas”.</li>
+            <li>Pega el enlace de arriba y elige que se actualice cada día.</li>
+            <li>Conecta el catálogo a tu Página de Facebook y a tu Instagram en “Tiendas”.</li>
+          </ol>
+          <p className="mt-2">Solo entran productos con foto y precio.</p>
+        </details>
+      </Card>
+
+      <Card
+        color={fb ? '#5eead4' : metaReady ? '#ffd36b' : '#b9a4ff'}
+        title="Página de Facebook e Instagram"
+        status={fb ? 'Conectado' : metaReady ? 'Sin conectar' : 'Falta activar'}
       >
-        <strong className="block text-base text-white">WhatsApp del negocio</strong>
-        Conecta tu número con un QR para que la vendedora IA atienda y se envíen los seguimientos →
-      </Link>
-
-      <div className="grid md:grid-cols-2 gap-6">
-        {/* Instagram Card */}
-        <div className="bg-zinc-900/90 border border-zinc-800/80 rounded-2xl p-6 shadow-sm space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <span className="text-3xl">📸</span>
-              <div>
-                <h3 className="font-bold text-white text-sm">Instagram Business</h3>
-                <p className="text-xs text-zinc-400">Publicaciones en tu feed oficial</p>
-              </div>
-            </div>
-            <span className={`text-xs px-2.5 py-1 rounded-full font-semibold ${igAccount ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-zinc-800 text-zinc-400 border border-zinc-700/50'}`}>
-              {igAccount ? 'Conectado' : 'No conectado'}
-            </span>
-          </div>
-
-          {igAccount && (
-            <div className="p-3 bg-zinc-950/60 border border-zinc-800/60 rounded-xl text-xs text-zinc-300">
-              Cuenta vinculada: <strong className="text-white">{igAccount.accountName}</strong>
-            </div>
-          )}
-
-          <a
-            href="/api/auth/meta"
-            className={`block text-center w-full py-2.5 px-4 font-semibold rounded-xl text-xs transition shadow-sm ${igAccount ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-200' : 'bg-gradient-to-r from-pink-500 to-purple-600 text-white hover:opacity-90'}`}
-          >
-            {igAccount ? 'Reconectar Instagram' : 'Conectar Instagram'}
+        <p>
+          Conectarlos hace que la vendedora IA conteste los mensajes de Messenger, los de Instagram y los comentarios de tus publicaciones, y que puedas publicar
+          desde BLITZR.
+        </p>
+        {fb || ig ? (
+          <ul className="space-y-1 text-foreground">
+            {fb && <li>Facebook: {fb.accountName}</li>}
+            {ig && <li>Instagram: {ig.accountName}</li>}
+          </ul>
+        ) : null}
+        {metaReady ? (
+          <a href="/api/auth/meta" className={BUTTON}>
+            {fb ? 'Volver a conectar' : 'Conectar Facebook e Instagram'}
           </a>
-        </div>
+        ) : (
+          <p className="rounded-[16px] border border-dashed border-line bg-raised px-4 py-3">
+            Falta crear la app de BLITZR en Meta para desarrolladores. Es gratis; Claude te guía paso a paso y la deja configurada.
+          </p>
+        )}
+      </Card>
 
-        {/* Facebook Page Card */}
-        <div className="bg-zinc-900/90 border border-zinc-800/80 rounded-2xl p-6 shadow-sm space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <span className="text-3xl">📘</span>
-              <div>
-                <h3 className="font-bold text-white text-sm">Página de Facebook</h3>
-                <p className="text-xs text-zinc-400">Publicaciones en tu Fan Page</p>
-              </div>
-            </div>
-            <span className={`text-xs px-2.5 py-1 rounded-full font-semibold ${fbAccount ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-zinc-800 text-zinc-400 border border-zinc-700/50'}`}>
-              {fbAccount ? 'Conectado' : 'No conectado'}
-            </span>
-          </div>
-
-          {fbAccount && (
-            <div className="p-3 bg-zinc-950/60 border border-zinc-800/60 rounded-xl text-xs text-zinc-300">
-              Página vinculada: <strong className="text-white">{fbAccount.accountName}</strong>
-            </div>
-          )}
-
-          <a
-            href="/api/auth/meta"
-            className={`block text-center w-full py-2.5 px-4 font-semibold rounded-xl text-xs transition shadow-sm ${fbAccount ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-200' : 'bg-blue-600 text-white hover:bg-blue-500'}`}
-          >
-            {fbAccount ? 'Reconectar Facebook' : 'Conectar Facebook'}
-          </a>
-        </div>
-
-        {/* A) TikTok Card */}
-        <div className="bg-zinc-900/90 border border-zinc-800/80 rounded-2xl p-6 shadow-sm space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <span className="text-3xl">🎵</span>
-              <div>
-                <h3 className="font-bold text-white text-sm">TikTok Creador / Negocio</h3>
-                <p className="text-xs text-zinc-400">Publicación directa de borradores a tu bandeja móvil</p>
-              </div>
-            </div>
-            <span
-              className={`text-xs px-2.5 py-1 rounded-full font-semibold ${
-                tiktokAccount
-                  ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                  : 'bg-zinc-800 text-zinc-400 border border-zinc-700/50'
-              }`}
-            >
-              {tiktokAccount ? 'Conectado' : 'Desconectado'}
-            </span>
-          </div>
-
-          <div className="p-3 bg-zinc-950/60 border border-zinc-800/60 rounded-xl text-xs text-zinc-300">
-            Cuenta vinculada:{' '}
-            <strong className="text-white">
-              @{tiktokAccount?.accountName || tiktokAccount?.platformId || 'Sin cuenta vinculada'}
-            </strong>
-          </div>
-
-          <a
-            href="/api/tiktok/auth"
-            className={`block text-center w-full py-2.5 px-4 font-semibold rounded-xl text-xs transition shadow-sm ${
-              tiktokAccount
-                ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-200'
-                : 'bg-gradient-to-r from-pink-500 to-purple-600 text-white hover:opacity-90'
-            }`}
-          >
-            {tiktokAccount ? 'Reconectar TikTok' : 'Vincular TikTok'}
-          </a>
-        </div>
-      </div>
+      <Card color={tiktok ? '#5eead4' : '#b9a4ff'} title="TikTok" status={tiktok ? 'Conectado' : 'A mano por ahora'}>
+        <p>
+          Publicar directo desde BLITZR necesita una revisión de TikTok. Mientras, en Crear contenido tienes el guion del video y la imagen para subirlos
+          tú.
+        </p>
+        <Link href="/dashboard/marketing" className={BUTTON}>
+          Crear un guion de video
+        </Link>
+      </Card>
     </div>
   )
 }

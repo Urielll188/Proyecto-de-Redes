@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma'
 import { createClient } from '@/utils/supabase/server'
 import { can, type Permission } from './permissions'
 import { hasModule, type ModuleKey } from './modules'
+import { ensureAppUser } from './provision'
 
 /** Cookie con el negocio que el usuario tiene abierto en el panel. */
 export const ACTIVE_BUSINESS_COOKIE = 'blitzr_business'
@@ -40,8 +41,7 @@ export async function getBusinessContext(): Promise<BusinessContext | null> {
   } = await supabase.auth.getUser()
   if (!authUser) return null
 
-  const user = await prisma.user.findUnique({ where: { supabaseAuthId: authUser.id } })
-  if (!user) return null
+  const user = await ensureAppUser(prisma, authUser)
 
   const requested = (await cookies()).get(ACTIVE_BUSINESS_COOKIE)?.value
   const memberships = await prisma.businessMember.findMany({

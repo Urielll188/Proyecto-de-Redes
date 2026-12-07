@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/utils/supabase/server'
 import { prisma } from '@/lib/prisma'
 import sharp from 'sharp'
+import { withCredits } from '@/lib/billing/with-credits'
 
 export const dynamic = 'force-dynamic'
 
@@ -83,7 +84,7 @@ async function removeBackgroundSharp(inputBuffer: Buffer): Promise<Buffer> {
     .toBuffer()
 }
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   try {
     // 1. Validar sesión activa con Supabase Auth
     const supabase = await createClient()
@@ -281,3 +282,5 @@ export async function POST(request: NextRequest) {
     )
   }
 }
+
+export const POST = withCredits(0, 'Quitar fondo', handlePost)

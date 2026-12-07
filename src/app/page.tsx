@@ -1,477 +1,220 @@
+import type { Metadata } from 'next'
+import type { CSSProperties } from 'react'
 import Link from 'next/link'
-import {
-  ArrowRight,
-  Bot,
-  Camera,
-  Check,
-  Layers,
-  MessageSquare,
-  Share2,
-  ShieldCheck,
-  Sparkles,
-  Zap,
-} from 'lucide-react'
-import { CREDIT_PACKS, SUBSCRIPTION_PLANS } from '@/lib/billing/plans'
+import { redirect } from 'next/navigation'
+import { ArrowRight, Camera, ChartNoAxesColumn, MessageCircle, PenLine, Store, UsersRound } from 'lucide-react'
+import { ReferralCapture } from '@/components/ReferralCapture'
+import { createClient } from '@/utils/supabase/server'
 
-const FEATURES = [
-  {
-    icon: Sparkles,
-    title: 'Director Creativo CMO con IA',
-    description:
-      'Convierte una idea o foto en una campaña completa en 3 fases: guion viral para Reels/TikTok, copy de feed y respuestas de cierre por WhatsApp.',
-    accent: 'text-cyan-400 bg-cyan-500/10 border-cyan-500/20',
+export const metadata: Metadata = {
+  title: { absolute: 'BLITZR — Tu negocio vende solo por WhatsApp y Facebook' },
+  description:
+    'Sube una foto de tus productos y BLITZR arma tu catálogo, contesta a tus clientes por WhatsApp con IA y te dice dónde publicar cada día. Hecho para negocios pequeños de México.',
+  openGraph: {
+    title: 'BLITZR — Tu negocio vende solo por WhatsApp y Facebook',
+    description: 'Catálogo con foto, vendedora IA en WhatsApp y publicaciones listas para Facebook. Empieza gratis.',
+    type: 'website',
+    locale: 'es_MX',
   },
-  {
-    icon: Camera,
-    title: 'Estudio Fotográfico y Banners',
-    description:
-      'Recorta fondos, genera escenas comerciales realistas y hornea banners con precio y llamado a la acción sin depender de diseñadores.',
-    accent: 'text-blue-400 bg-blue-500/10 border-blue-500/20',
-  },
-  {
-    icon: Share2,
-    title: 'Publicación Multicanal Real',
-    description:
-      'Conecta Instagram, Facebook y TikTok vía OAuth cifrado (AES-256) y publica Reels, videos e imágenes directamente desde tu Bóveda.',
-    accent: 'text-purple-400 bg-purple-500/10 border-purple-500/20',
-  },
-  {
-    icon: MessageSquare,
-    title: 'Puente Bidireccional WhatsApp',
-    description:
-      'Envía una foto desde tu WhatsApp, recibe la pieza editada + copys y confirma con un código antes de publicar en tus redes.',
-    accent: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
-  },
-  {
-    icon: Layers,
-    title: 'Modular para Cualquier Giro',
-    description:
-      'Productos, servicios o mixto: elige tu giro y activa solo los módulos que necesitas (Pedidos y Entregas, Agenda, Administración y equipo por roles).',
-    accent: 'text-amber-400 bg-amber-500/10 border-amber-500/20',
-  },
-  {
-    icon: Bot,
-    title: 'Vendedora IA, Cazador y Seguimiento',
-    description:
-      'Prospecta clientes con límites seguros, atiende WhatsApp 24/7 con tu catálogo real y recupera interesados con reglas automáticas.',
-    accent: 'text-pink-400 bg-pink-500/10 border-pink-500/20',
-  },
-]
+}
 
 const STEPS = [
   {
-    step: '01',
-    title: 'Configura tu negocio en 60 segundos',
-    description:
-      'Define tu marca, producto estrella, precio, tono de voz y conecta tus cuentas de Instagram, Facebook o TikTok.',
+    n: '1',
+    title: 'Toma una foto',
+    text: 'De uno o de un montón de productos. La IA los reconoce y te pregunta solo lo que falta: precio, estado y existencias.',
+    color: '#eba463',
   },
   {
-    step: '02',
-    title: 'Genera piezas listas para vender',
-    description:
-      'Sube una foto real desde el panel o por WhatsApp. BLITZR produce tu banner, guion corto, copy comercial y respuestas de cierre.',
+    n: '2',
+    title: 'La vendedora IA contesta',
+    text: 'Responde en tu WhatsApp con tus precios, entregas y formas de pago, a cualquier hora. Cuando el cliente está listo, te pasa el chat.',
+    color: '#5eead4',
   },
   {
-    step: '03',
-    title: 'Aprueba y publica en todos tus canales',
-    description:
-      'Revisa la vista previa, guarda todo en tu Bóveda y publica en un clic (o confirmando por WhatsApp) sin perder consistencia.',
+    n: '3',
+    title: 'Publica donde están tus compradores',
+    text: 'Cada día te dice en qué grupos de Facebook publicar y te deja la imagen y el texto listos para pegar.',
+    color: '#b9a4ff',
   },
 ]
 
-const FAQS = [
-  {
-    q: '¿Sirve para cualquier tipo de negocio?',
-    a: 'Sí. BLITZR IA está diseñado como plataforma multi-negocio: funciona igual para comercio local, manufactura, clínicas, restaurantes, e-commerce o agencias de marketing.',
-  },
-  {
-    q: '¿Publica sin mi permiso en mis redes?',
-    a: 'Nunca. Tú revisas cada pieza desde el dashboard o mediante vista previa con código de confirmación antes de disparar cualquier publicación.',
-  },
-  {
-    q: '¿Cómo funcionan los créditos?',
-    a: 'Empiezas con 10 créditos gratis al crear tu cuenta. Puedes suscribirte a un plan mensual con créditos recurrentes o comprar recargas únicas cuando tengas campañas fuertes.',
-  },
-  {
-    q: '¿Puedo cancelar o cambiar de plan en cualquier momento?',
-    a: 'Sí. Desde Facturación abres el portal seguro de Stripe para cambiar de plan, actualizar tarjeta, descargar recibos o cancelar con un clic.',
-  },
+const FEATURES = [
+  { icon: MessageCircle, title: 'Vendedora IA en WhatsApp', text: 'Contesta dudas, cotiza y aparta. Nunca inventa precios: solo ofrece lo de tu catálogo.', color: '#5eead4' },
+  { icon: Camera, title: 'Catálogo con foto', text: 'Subes fotos desde el celular y la IA llena nombre, descripción y datos de cada producto.', color: '#eba463' },
+  { icon: Store, title: 'Tienda en línea', text: 'Un enlace con tus productos y el botón “Pedir por WhatsApp”. También sale en Facebook e Instagram.', color: '#ff9ecf' },
+  { icon: UsersRound, title: 'Grupos y Marketplace guiados', text: 'Te dice dónde y qué publicar cada día, con todo listo para copiar.', color: '#b9a4ff' },
+  { icon: PenLine, title: 'Contenido en segundos', text: 'Eliges un producto y obtienes la imagen, la publicación, tu estado de WhatsApp y un guion de video.', color: '#d9f99d' },
+  { icon: ChartNoAxesColumn, title: 'Pedidos, clientes y reportes', text: 'Quién te escribió, quién compró, cuánto vendiste y quién dejó de contestar.', color: '#ffd36b' },
 ]
 
-export default function LandingPage() {
+const FAQ = [
+  { q: '¿Necesito saber de tecnología?', a: 'No. Si usas WhatsApp y Facebook, puedes usar BLITZR. Todo se hace desde el celular.' },
+  { q: '¿La IA va a decir cosas que no son?', a: 'Solo usa lo que tú le dices: tu catálogo, tus precios y tus políticas. Si no sabe algo, te pasa el chat.' },
+  { q: '¿Cuánto cuesta?', a: 'Entrar es gratis. Pagas créditos solo por lo que hace la IA, como crear contenido o contestar a tus clientes.' },
+  { q: '¿Puedo seguir contestando yo?', a: 'Sí. En cualquier conversación tomas el control y la IA se calla.' },
+]
+
+function Bubble({ from, children }: { from: 'cliente' | 'ia'; children: string }) {
   return (
-    <div className="min-h-screen bg-[#050507] text-zinc-100 selection:bg-cyan-500/30 selection:text-white">
-      {/* Glow ambiental */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute -top-40 left-1/2 -translate-x-1/2 h-[460px] w-[780px] rounded-full bg-gradient-to-r from-cyan-500/15 via-blue-600/15 to-purple-600/15 blur-3xl" />
+    <div className={`flex ${from === 'cliente' ? 'justify-start' : 'justify-end'}`}>
+      <p
+        className={`max-w-[85%] rounded-[18px] px-3.5 py-2 text-[15px] leading-snug ${
+          from === 'cliente' ? 'rounded-tl-[6px] bg-[#1f1b18] text-[#f6efe6]' : 'rounded-tr-[6px] bg-[#0f3d36] text-[#d8fff6]'
+        }`}
+      >
+        {children}
+      </p>
+    </div>
+  )
+}
+
+export default async function LandingPage() {
+  // Quien ya inició sesión va directo a su panel.
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (user) redirect('/dashboard')
+
+  return (
+    <div className="min-h-dvh overflow-x-clip bg-[#080707] text-[#f6efe6]">
+      <ReferralCapture />
+      {/* Manchas de color */}
+      <div aria-hidden className="pointer-events-none fixed inset-0 overflow-hidden">
+        <div className="absolute -left-32 -top-24 size-[420px] rounded-full bg-[#eba463]/20 blur-[110px] [animation:bz-drift1_14s_ease-in-out_infinite_alternate]" />
+        <div className="absolute -right-24 top-1/3 size-[380px] rounded-full bg-[#b9a4ff]/15 blur-[110px] [animation:bz-drift2_16s_ease-in-out_infinite_alternate]" />
       </div>
 
-      {/* Navbar */}
-      <header className="sticky top-0 z-40 border-b border-zinc-900/90 bg-[#050507]/80 backdrop-blur-xl">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-gradient-to-tr from-cyan-400 to-blue-500 shadow-[0_0_12px_rgba(34,211,238,0.8)]" />
-            <span className="text-xl font-black tracking-wider text-white">
-              BLITZR <span className="text-cyan-400">IA</span>
-            </span>
-          </Link>
-
-          <nav className="hidden md:flex items-center gap-8 text-sm text-zinc-400">
-            <a href="#funciones" className="hover:text-white transition-colors">
-              Funciones
-            </a>
-            <a href="#como-funciona" className="hover:text-white transition-colors">
-              Cómo funciona
-            </a>
-            <a href="#precios" className="hover:text-white transition-colors">
-              Precios
-            </a>
-            <a href="#faq" className="hover:text-white transition-colors">
-              Preguntas
-            </a>
-          </nav>
-
-          <div className="flex items-center gap-3">
-            <Link
-              href="/login"
-              className="text-sm font-medium text-zinc-300 hover:text-white px-3 py-2 transition-colors"
-            >
-              Iniciar sesión
-            </Link>
-            <Link
-              href="/login"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 px-4 py-2 text-sm font-bold text-white hover:from-cyan-400 hover:to-blue-500 transition-all shadow-lg shadow-cyan-500/20"
-            >
-              Probar gratis
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
-        </div>
+      <header className="relative mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-5">
+        <span className="font-display text-2xl font-extrabold tracking-[-0.04em]">BLITZR</span>
+        <Link href="/login" className="inline-flex min-h-11 items-center rounded-full border border-white/15 px-5 text-sm font-bold">
+          Entrar
+        </Link>
       </header>
 
-      <main className="relative z-10">
-        {/* Hero */}
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-20 pb-20 lg:pt-28 lg:pb-24">
-          <div className="max-w-4xl mx-auto text-center">
-            <div className="inline-flex items-center gap-2 rounded-full border border-cyan-500/30 bg-cyan-950/30 px-4 py-1.5 text-xs font-semibold text-cyan-300 mb-6">
-              <Zap className="w-3.5 h-3.5" />
-              Estudio Creativo IA + Publicación Multicanal + WhatsApp
-            </div>
-
-            <h1 className="text-4xl sm:text-6xl font-black tracking-tight text-white leading-[1.08]">
-              Crea, edita y publica contenido que vende en{' '}
-              <span className="bg-gradient-to-r from-cyan-400 via-blue-400 to-purple-400 bg-clip-text text-transparent">
-                minutos, no semanas
-              </span>
-            </h1>
-
-            <p className="mt-6 text-lg sm:text-xl text-zinc-400 max-w-2xl mx-auto leading-relaxed">
-              BLITZR IA convierte fotos reales de tu negocio en banners de estudio, guiones para Reels y TikTok, y kits de cierre por WhatsApp — listos para publicar en Instagram, Facebook y TikTok desde un solo lugar.
+      <main className="relative">
+        {/* Portada */}
+        <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 pb-16 pt-6 lg:grid-cols-[1.1fr_.9fr] lg:pt-14">
+          <div className="[animation:bz-up_.7s_cubic-bezier(.34,1.35,.5,1)_both]">
+            <p className="inline-flex rounded-full border border-white/15 px-4 py-1.5 text-sm font-semibold text-[#eba463]">
+              Para negocios pequeños de México
             </p>
-
-            <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
+            <h1 className="mt-5 font-display text-[clamp(40px,11vw,76px)] font-extrabold leading-[0.98] tracking-[-0.045em]">
+              Tu negocio vende solo por <span className="text-[#5eead4]">WhatsApp</span> y{' '}
+              <span className="text-[#b9a4ff]">Facebook</span>.
+            </h1>
+            <p className="mt-5 max-w-xl text-lg leading-relaxed text-[#cfc4b8]">
+              Sube una foto de tus productos. BLITZR arma tu catálogo, contesta a tus clientes con IA y te dice dónde publicar cada día.
+            </p>
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Link
                 href="/login"
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 px-7 py-4 text-base font-bold text-white hover:from-cyan-400 hover:to-blue-500 transition-all shadow-xl shadow-cyan-500/25"
+                className="bz-press inline-flex min-h-14 items-center justify-center gap-2 rounded-full bg-[#f6efe6] px-8 text-base font-extrabold text-[#0c0b0a]"
               >
-                Empezar con 10 créditos gratis
-                <ArrowRight className="w-5 h-5" />
+                Empezar gratis <ArrowRight className="size-5" aria-hidden />
               </Link>
-              <a
-                href="#precios"
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl border border-zinc-800 bg-zinc-900/70 px-7 py-4 text-base font-semibold text-zinc-200 hover:border-zinc-700 hover:bg-zinc-900 transition-colors"
-              >
-                Ver planes y créditos
+              <a href="#como" className="inline-flex min-h-14 items-center justify-center rounded-full border border-white/15 px-8 text-base font-bold">
+                Ver cómo funciona
               </a>
             </div>
-
-            <div className="mt-10 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-xs text-zinc-500">
-              <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                Sin tarjeta para probar
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                OAuth oficial Meta &amp; TikTok
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                Pagos seguros con Stripe
-              </span>
-            </div>
+            <p className="mt-4 text-sm text-[#a99d90]">Entras con tu cuenta de Google. Sin tarjeta.</p>
           </div>
 
-          {/* Tarjeta visual resumen del flujo */}
-          <div className="mt-16 rounded-3xl border border-zinc-800/90 bg-zinc-900/40 p-6 sm:p-8 backdrop-blur-sm">
-            <div className="grid gap-6 md:grid-cols-3">
-              <div className="rounded-2xl border border-zinc-800 bg-[#09090d] p-5">
-                <p className="text-[11px] font-bold uppercase tracking-widest text-cyan-400">
-                  Entrada
-                </p>
-                <h3 className="mt-2 text-base font-bold text-white">
-                  1 foto o idea de producto
-                </h3>
-                <p className="mt-1.5 text-sm text-zinc-400">
-                  Desde el navegador o enviándola directo a tu bot de WhatsApp.
-                </p>
-              </div>
-              <div className="rounded-2xl border border-cyan-500/30 bg-gradient-to-br from-cyan-950/30 to-[#09090d] p-5">
-                <p className="text-[11px] font-bold uppercase tracking-widest text-purple-400">
-                  Motor BLITZR IA
-                </p>
-                <h3 className="mt-2 text-base font-bold text-white">
-                  Banner + Guion + Kit WhatsApp
-                </h3>
-                <p className="mt-1.5 text-sm text-zinc-400">
-                  Escena de estudio, copy persuasivo, manejo de objeciones y precio listo.
-                </p>
-              </div>
-              <div className="rounded-2xl border border-zinc-800 bg-[#09090d] p-5">
-                <p className="text-[11px] font-bold uppercase tracking-widest text-emerald-400">
-                  Distribución
-                </p>
-                <h3 className="mt-2 text-base font-bold text-white">
-                  IG, Facebook, TikTok y Estados
-                </h3>
-                <p className="mt-1.5 text-sm text-zinc-400">
-                  Todo guardado en tu Bóveda y publicado solo cuando tú confirmas.
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Funciones */}
-        <section
-          id="funciones"
-          className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 border-t border-zinc-900"
-        >
-          <div className="max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan-400">
-              Todo en una plataforma
-            </p>
-            <h2 className="mt-2 text-3xl sm:text-4xl font-black text-white">
-              De la foto del producto a la venta cerrada
-            </h2>
-            <p className="mt-3 text-zinc-400">
-              Diseñado para negocios que quieren resultados diarios sin armar un rompecabezas de cinco suscripciones distintas.
-            </p>
-          </div>
-
-          <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map((item) => {
-              const Icon = item.icon
-              return (
-                <div
-                  key={item.title}
-                  className="rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-6 hover:border-zinc-700 transition-colors"
-                >
-                  <div
-                    className={`w-11 h-11 rounded-xl border flex items-center justify-center ${item.accent}`}
-                  >
-                    <Icon className="w-5 h-5" />
-                  </div>
-                  <h3 className="mt-5 text-lg font-bold text-white">
-                    {item.title}
-                  </h3>
-                  <p className="mt-2 text-sm text-zinc-400 leading-relaxed">
-                    {item.description}
-                  </p>
+          {/* Celular con una conversación */}
+          <div className="mx-auto w-full max-w-[340px] [animation:bz-float_6s_ease-in-out_infinite]">
+            <div className="rounded-[44px] border border-white/15 bg-[#0e0c0b] p-3 shadow-[0_40px_120px_-30px_rgba(235,164,99,.45)]">
+              <div className="rounded-[34px] bg-[#12100e] p-4">
+                <div className="flex items-center gap-3 border-b border-white/10 pb-3">
+                  <span className="grid size-10 place-items-center rounded-full bg-[#eba463] font-display font-extrabold text-[#0c0b0a]">R</span>
+                  <span>
+                    <span className="block text-sm font-bold">Remate de libros</span>
+                    <span className="block text-xs text-[#5eead4]">Vendedora IA · en línea</span>
+                  </span>
                 </div>
-              )
-            })}
+                <div className="space-y-2.5 pt-4">
+                  <Bubble from="cliente">Hola, ¿tienes El principito?</Bubble>
+                  <Bubble from="ia">¡Hola! Sí, edición de bolsillo en muy buen estado, a $90. ¿Te lo aparto?</Bubble>
+                  <Bubble from="cliente">Sí, ¿dónde entregas?</Bubble>
+                  <Bubble from="ia">En Línea 4 o Línea B del metro, de lunes a sábado. ¿Qué día te queda mejor?</Bubble>
+                </div>
+              </div>
+            </div>
           </div>
         </section>
 
         {/* Cómo funciona */}
-        <section
-          id="como-funciona"
-          className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 border-t border-zinc-900"
-        >
-          <div className="text-center max-w-2xl mx-auto">
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan-400">
-              Flujo de trabajo
-            </p>
-            <h2 className="mt-2 text-3xl sm:text-4xl font-black text-white">
-              Operando en 3 pasos simples
-            </h2>
-          </div>
-
-          <div className="mt-12 grid gap-6 md:grid-cols-3">
-            {STEPS.map((item) => (
-              <div
-                key={item.step}
-                className="rounded-2xl border border-zinc-800/80 bg-zinc-900/35 p-6"
-              >
-                <span className="text-3xl font-black text-cyan-500/80">
-                  {item.step}
-                </span>
-                <h3 className="mt-4 text-lg font-bold text-white">
-                  {item.title}
-                </h3>
-                <p className="mt-2 text-sm text-zinc-400 leading-relaxed">
-                  {item.description}
-                </p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* Precios */}
-        <section
-          id="precios"
-          className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 border-t border-zinc-900"
-        >
-          <div className="text-center max-w-2xl mx-auto">
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan-400">
-              Precios transparentes
-            </p>
-            <h2 className="mt-2 text-3xl sm:text-4xl font-black text-white">
-              Empieza gratis y escala cuando vendas más
-            </h2>
-            <p className="mt-3 text-zinc-400">
-              Suscripciones flexibles o recargas puntuales de créditos procesadas de forma segura con Stripe.
-            </p>
-          </div>
-
-          <div className="mt-12 grid gap-6 lg:grid-cols-3">
-            {SUBSCRIPTION_PLANS.map((plan) => (
-              <div
-                key={plan.id}
-                className={`rounded-3xl p-7 flex flex-col justify-between border ${
-                  plan.highlighted
-                    ? 'border-cyan-500/60 bg-gradient-to-b from-cyan-950/35 via-zinc-900/80 to-zinc-900/50 shadow-[0_0_40px_rgba(6,182,212,0.14)]'
-                    : 'border-zinc-800/90 bg-zinc-900/45'
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-xl font-bold text-white">{plan.name}</h3>
-                    {plan.badge && (
-                      <span className="px-3 py-1 rounded-full text-xs font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
-                        {plan.badge}
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-2 text-sm text-zinc-400">{plan.tagline}</p>
-
-                  <div className="mt-6 flex items-baseline gap-1.5">
-                    <span className="text-5xl font-black text-white">
-                      ${plan.monthlyPriceUsd}
-                    </span>
-                    <span className="text-sm text-zinc-400">USD / mes</span>
-                  </div>
-                  <p className="mt-1 text-xs font-semibold text-cyan-400">
-                    {plan.monthlyCredits} créditos IA incluidos
-                  </p>
-
-                  <ul className="mt-6 space-y-3">
-                    {plan.features.map((feat) => (
-                      <li
-                        key={feat}
-                        className="flex items-start gap-2.5 text-sm text-zinc-300"
-                      >
-                        <Check className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" />
-                        <span>{feat}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <Link
-                  href={plan.monthlyPriceUsd === 0 ? '/login' : '/dashboard/billing'}
-                  className={`mt-8 w-full inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-sm font-bold transition-all ${
-                    plan.highlighted
-                      ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white hover:from-cyan-400 hover:to-blue-500 shadow-lg shadow-cyan-500/20'
-                      : 'bg-white text-zinc-950 hover:bg-zinc-200'
-                  }`}
+        <section id="como" className="mx-auto max-w-6xl scroll-mt-6 px-5 py-14">
+          <h2 className="font-display text-[clamp(30px,7vw,48px)] font-extrabold leading-tight tracking-[-0.035em]">Así de fácil</h2>
+          <ol className="mt-8 grid gap-4 md:grid-cols-3">
+            {STEPS.map((s) => (
+              <li key={s.n} className="rounded-[28px] border border-white/10 bg-[#141110]/90 p-6">
+                <span
+                  className="grid size-12 place-items-center rounded-full font-display text-xl font-extrabold text-[#0c0b0a]"
+                  style={{ background: s.color }}
                 >
-                  {plan.ctaLabel}
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
-              </div>
+                  {s.n}
+                </span>
+                <h3 className="mt-4 font-display text-xl font-extrabold">{s.title}</h3>
+                <p className="mt-2 text-base leading-relaxed text-[#cfc4b8]">{s.text}</p>
+              </li>
             ))}
-          </div>
-
-          {/* Banda de paquetes puntuales */}
-          <div className="mt-10 rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-6">
-            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-              <div>
-                <h3 className="text-base font-bold text-white">
-                  ¿Prefieres pagar solo cuando lo usas?
-                </h3>
-                <p className="text-sm text-zinc-400">
-                  Recarga paquetes únicos desde ${CREDIT_PACKS[0].priceUsd} USD sin suscripción mensual.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-3">
-                {CREDIT_PACKS.map((pack) => (
-                  <Link
-                    key={pack.id}
-                    href="/dashboard/billing"
-                    className="inline-flex items-center gap-2 rounded-xl border border-zinc-700 bg-zinc-950/70 px-4 py-2 text-xs font-semibold text-zinc-200 hover:border-cyan-500/50 hover:text-white transition-colors"
-                  >
-                    <span>+{pack.credits} crds</span>
-                    <span className="text-cyan-400">${pack.priceUsd} USD</span>
-                  </Link>
-                ))}
-              </div>
-            </div>
-          </div>
+          </ol>
         </section>
 
-        {/* FAQ */}
-        <section
-          id="faq"
-          className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-20 border-t border-zinc-900"
-        >
-          <h2 className="text-3xl font-black text-white text-center">
-            Preguntas frecuentes
-          </h2>
-          <div className="mt-10 grid gap-4 md:grid-cols-2">
-            {FAQS.map((item) => (
-              <div
-                key={item.q}
-                className="rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-5"
-              >
-                <h3 className="font-bold text-white text-sm">{item.q}</h3>
-                <p className="mt-2 text-sm text-zinc-400 leading-relaxed">
-                  {item.a}
-                </p>
-              </div>
+        {/* Lo que incluye */}
+        <section className="mx-auto max-w-6xl px-5 py-14">
+          <h2 className="font-display text-[clamp(30px,7vw,48px)] font-extrabold leading-tight tracking-[-0.035em]">Todo en tu celular</h2>
+          <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {FEATURES.map((f) => (
+              <li key={f.title} className="rounded-[28px] border border-white/10 bg-[#141110]/90 p-6">
+                <span
+                  className="grid size-12 place-items-center rounded-[16px]"
+                  style={{ background: `color-mix(in srgb, ${f.color} 18%, transparent)`, color: f.color } as CSSProperties}
+                >
+                  <f.icon className="size-6" aria-hidden />
+                </span>
+                <h3 className="mt-4 font-display text-lg font-extrabold">{f.title}</h3>
+                <p className="mt-1.5 text-base leading-relaxed text-[#cfc4b8]">{f.text}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {/* Preguntas */}
+        <section className="mx-auto max-w-3xl px-5 py-14">
+          <h2 className="font-display text-[clamp(30px,7vw,48px)] font-extrabold leading-tight tracking-[-0.035em]">Preguntas</h2>
+          <div className="mt-6 space-y-3">
+            {FAQ.map((f) => (
+              <details key={f.q} className="rounded-[22px] border border-white/10 bg-[#141110]/90 px-5 py-4">
+                <summary className="cursor-pointer text-base font-bold">{f.q}</summary>
+                <p className="mt-2 text-base leading-relaxed text-[#cfc4b8]">{f.a}</p>
+              </details>
             ))}
           </div>
         </section>
 
-        {/* CTA Final */}
-        <section className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pb-24">
-          <div className="rounded-3xl border border-cyan-500/30 bg-gradient-to-r from-cyan-950/50 via-blue-950/40 to-purple-950/40 p-8 sm:p-12 text-center">
-            <h2 className="text-3xl sm:text-4xl font-black text-white">
-              Enciende tu alcance hoy mismo
-            </h2>
-            <p className="mt-3 text-zinc-300 max-w-xl mx-auto">
-              Crea tu cuenta gratis en segundos y genera tu primera campaña completa con foto de estudio, copy y guion viral.
-            </p>
-            <div className="mt-8">
-              <Link
-                href="/login"
-                className="inline-flex items-center gap-2 rounded-2xl bg-white px-8 py-4 text-base font-bold text-zinc-950 hover:bg-zinc-200 transition-colors"
-              >
-                Crear cuenta gratis
-                <ArrowRight className="w-5 h-5" />
-              </Link>
-            </div>
+        {/* Cierre */}
+        <section className="mx-auto max-w-6xl px-5 pb-20 pt-6">
+          <div className="rounded-[36px] bg-[#eba463] px-6 py-12 text-center text-[#0c0b0a] sm:px-12">
+            <h2 className="font-display text-[clamp(30px,7vw,52px)] font-extrabold leading-tight tracking-[-0.04em]">Empieza hoy, gratis</h2>
+            <p className="mx-auto mt-3 max-w-xl text-lg">En 5 minutos tienes tu catálogo y tu vendedora IA lista.</p>
+            <Link
+              href="/login"
+              className="bz-press mt-7 inline-flex min-h-14 items-center justify-center gap-2 rounded-full bg-[#0c0b0a] px-8 text-base font-extrabold text-[#f6efe6]"
+            >
+              Crear mi cuenta <ArrowRight className="size-5" aria-hidden />
+            </Link>
           </div>
         </section>
       </main>
 
-      <footer className="border-t border-zinc-900 py-8">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500">
-          <span className="font-bold text-zinc-300">
-            BLITZR <span className="text-cyan-400">IA</span>
-          </span>
-          <span>Automatización creativa y distribución multicanal para negocios.</span>
-        </div>
+      <footer className="relative mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 border-t border-white/10 px-5 py-8 text-sm text-[#a99d90]">
+        <span>© {new Date().getFullYear()} BLITZR</span>
+        <span className="flex gap-5">
+          <Link href="/privacidad">Privacidad</Link>
+          <Link href="/terminos">Términos</Link>
+        </span>
       </footer>
     </div>
   )

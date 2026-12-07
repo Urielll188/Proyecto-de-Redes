@@ -2,6 +2,7 @@ import { GoogleGenerativeAI } from '@google/generative-ai'
 import { NextResponse } from 'next/server'
 import { createClient } from '@/utils/supabase/server'
 import { prisma } from '@/lib/prisma'
+import { withCredits } from '@/lib/billing/with-credits'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -17,7 +18,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   ])
 }
 
-export async function POST(req: Request) {
+async function handlePost(req: Request) {
   try {
     const apiKey = process.env.GEMINI_API_KEY || ''
     if (!apiKey) throw new Error('Falta GEMINI_API_KEY en las variables de entorno.')
@@ -224,3 +225,5 @@ Responde ÚNICAMENTE con un JSON válido (sin markdown, sin bloques \`\`\`) con 
     )
   }
 }
+
+export const POST = withCredits(1, 'Campaña con IA', handlePost)

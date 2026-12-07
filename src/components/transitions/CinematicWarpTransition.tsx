@@ -111,7 +111,7 @@ export function CinematicWarpTransition({
           const shade = Math.min(255, Math.floor((1 - star.z / width) * 255))
           const isCyan = i % 3 === 0
           ctx.strokeStyle = isCyan
-            ? `rgba(56, 189, 248, ${shade / 255})`
+            ? `rgba(189,108,43, ${shade / 255})`
             : `rgba(255, 255, 255, ${shade / 255})`
           ctx.lineWidth = Math.min(3.5, (1 - star.z / width) * 4)
           ctx.beginPath()
@@ -174,7 +174,7 @@ export function CinematicWarpTransition({
 
       {/* 4. Leyenda táctica cinemática */}
       <div className="relative z-10 text-center space-y-2 select-none">
-        <div className="inline-block px-3 py-1 rounded-full bg-blue-500/20 border border-blue-400/40 text-cyan-300 font-mono text-[11px] tracking-[0.25em] uppercase shadow-[0_0_15px_rgba(56,189,248,0.5)]">
+        <div className="inline-block px-3 py-1 rounded-full bg-blue-500/20 border border-blue-400/40 text-cyan-300 font-mono text-[11px] tracking-[0.25em] uppercase shadow-[0_0_15px_rgba(189,108,43,0.5)]">
           {mode === 'dive' ? 'ACCEDIENDO AL CENTRO DE MANDO...' : 'SISTEMA ONLINE'}
         </div>
       </div>

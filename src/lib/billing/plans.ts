@@ -5,7 +5,7 @@ export interface SubscriptionPlan {
   id: BillingPlanId
   name: string
   tagline: string
-  monthlyPriceUsd: number
+  monthlyPriceMxn: number
   monthlyCredits: number
   highlighted?: boolean
   badge?: string
@@ -18,7 +18,7 @@ export interface CreditPack {
   id: CreditPackId
   name: string
   credits: number
-  priceUsd: number
+  priceMxn: number
   badge?: string
   description: string
   stripePriceEnvKey: string
@@ -27,51 +27,44 @@ export interface CreditPack {
 export const SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
   {
     id: 'FREE_TIER',
-    name: 'Starter',
-    tagline: 'Ideal para probar el motor creativo y validar tu primer flujo.',
-    monthlyPriceUsd: 0,
-    monthlyCredits: 10,
+    name: 'Gratis',
+    tagline: 'Conoce el panel y configura tu negocio. La IA se activa con un plan o una recarga.',
+    monthlyPriceMxn: 0,
+    monthlyCredits: 0,
     ctaLabel: 'Empezar gratis',
-    features: [
-      '10 créditos IA de bienvenida',
-      'Generador de copys, guiones y estrategia CMO',
-      'Bóveda de contenido en la nube',
-      '1 negocio configurado',
-    ],
+    features: ['Explora todo el panel sin pagar', 'Tu catálogo y tu tienda pública', '1 negocio'],
   },
   {
     id: 'PRO_MONTHLY',
-    name: 'Pro Studio',
-    tagline: 'Para negocios y marcas que publican a diario en redes y WhatsApp.',
-    monthlyPriceUsd: 29,
+    name: 'Emprendedor',
+    tagline: 'Para quien vende por WhatsApp y Facebook y quiere que la IA le ayude todos los días.',
+    monthlyPriceMxn: 299,
     monthlyCredits: 150,
     highlighted: true,
     badge: 'Más popular',
-    ctaLabel: 'Activar Pro Studio',
+    ctaLabel: 'Activar Emprendedor',
     stripePriceEnvKey: 'STRIPE_PRICE_PRO_MONTHLY',
     features: [
-      '150 créditos IA cada mes',
-      'Estudio fotográfico IA (recorte, escenas y banners)',
-      'Publicación directa a Instagram, Facebook y TikTok',
-      'Kit de cierre comercial listo para WhatsApp',
-      'Hasta 3 negocios y perfiles de marca',
+      '150 créditos de IA cada mes',
+      'Vendedora IA en WhatsApp, Messenger e Instagram',
+      'Productos desde fotos y publicaciones listas',
+      'Grupos de Facebook y Marketplace guiados',
     ],
   },
   {
     id: 'AGENCY_SCALE',
-    name: 'Agencia Scale',
-    tagline: 'Operación multi-negocio completa con automatización y WhatsApp Gateway.',
-    monthlyPriceUsd: 79,
-    monthlyCredits: 600,
-    badge: 'Multi-Negocio',
-    ctaLabel: 'Escalar con Agencia',
+    name: 'Negocio',
+    tagline: 'Para negocios con más clientes, equipo y varios productos al día.',
+    monthlyPriceMxn: 699,
+    monthlyCredits: 500,
+    badge: 'Más créditos',
+    ctaLabel: 'Activar Negocio',
     stripePriceEnvKey: 'STRIPE_PRICE_AGENCY_SCALE',
     features: [
-      '600 créditos IA cada mes',
-      'Negocios y cuentas sociales ilimitadas',
-      'Puente bidireccional WhatsApp ↔ Redes con confirmación',
-      'Módulos avanzados de prospección, ventas IA y seguimiento',
-      'Soporte prioritario y despliegue white-label',
+      '500 créditos de IA cada mes',
+      'Todo lo de Emprendedor',
+      'Equipo con permisos, pedidos, agenda y reportes',
+      'Cazador de clientes y seguimiento automático',
     ],
   },
 ]
@@ -79,28 +72,28 @@ export const SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
 export const CREDIT_PACKS: CreditPack[] = [
   {
     id: 'PACK_50',
-    name: 'Recarga Express',
-    credits: 50,
-    priceUsd: 9,
-    description: 'Ideal para lanzar una campaña puntual o renovar banners.',
+    name: 'Recarga chica',
+    credits: 40,
+    priceMxn: 99,
+    description: 'Para una semana con más movimiento.',
     stripePriceEnvKey: 'STRIPE_PRICE_PACK_50',
   },
   {
     id: 'PACK_200',
-    name: 'Pack Crecimiento',
-    credits: 200,
-    priceUsd: 29,
-    badge: 'Ahorra 19%',
-    description: 'Suficiente para un mes intenso de fotos, Reels y guiones.',
+    name: 'Recarga mediana',
+    credits: 120,
+    priceMxn: 249,
+    badge: 'Ahorra 16%',
+    description: 'Para subir tu catálogo completo y publicar todo el mes.',
     stripePriceEnvKey: 'STRIPE_PRICE_PACK_200',
   },
   {
     id: 'PACK_600',
-    name: 'Pack Estudio',
-    credits: 600,
-    priceUsd: 69,
-    badge: 'Mejor valor',
-    description: 'Pensado para agencias o catálogos con decenas de productos.',
+    name: 'Recarga grande',
+    credits: 350,
+    priceMxn: 599,
+    badge: 'Mejor precio',
+    description: 'Para temporadas fuertes o catálogos grandes.',
     stripePriceEnvKey: 'STRIPE_PRICE_PACK_600',
   },
 ]
@@ -116,13 +109,13 @@ export function getCreditPack(packId: string): CreditPack | undefined {
 export function formatPlanLabel(planType: string): string {
   switch (planType) {
     case 'PRO_MONTHLY':
-      return 'Pro Studio'
+      return 'Emprendedor'
     case 'AGENCY_SCALE':
-      return 'Agencia Scale'
+      return 'Negocio'
     case 'PAY_AS_YOU_GO':
       return 'Pago por Uso'
     case 'FREE_TIER':
     default:
-      return 'Starter (Gratis)'
+      return 'Gratis'
   }
 }

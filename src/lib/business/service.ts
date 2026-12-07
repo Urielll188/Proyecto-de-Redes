@@ -33,7 +33,7 @@ export function slugify(name: string): string {
 }
 
 /** Crea un negocio y deja al usuario como dueño. */
-export async function createBusiness(db: PrismaClient, ownerUserId: string, rawInput: CreateBusinessInput) {
+export async function createBusiness(db: Pick<PrismaClient, 'business'>, ownerUserId: string, rawInput: CreateBusinessInput) {
   const input = createBusinessInput.parse(rawInput)
   const niche = getNiche(input.nicheKey)
 
@@ -48,6 +48,7 @@ export async function createBusiness(db: PrismaClient, ownerUserId: string, rawI
       whatsappNumber: input.whatsappNumber,
       serviceAreas: input.serviceAreas ?? [],
       enabledModules: normalizeModules(input.modules ?? niche.modules),
+      creditsBalance: 0, // sin gasto de IA hasta que pague
       members: { create: { userId: ownerUserId, role: 'OWNER' } },
     },
   })

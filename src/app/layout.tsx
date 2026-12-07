@@ -1,7 +1,9 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Bricolage_Grotesque, Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "sonner";
+import { THEME_BOOT_SCRIPT } from "@/components/ThemeToggle";
+import { getSiteUrl } from "@/lib/seo/site-url";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -13,22 +15,56 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const bricolage = Bricolage_Grotesque({
+  variable: "--font-bricolage",
+  subsets: ["latin"],
+});
+
+const SITE_DESCRIPTION =
+  "Catálogo con foto, vendedora IA en WhatsApp y publicaciones listas para Facebook, para negocios pequeños de México.";
+
 export const metadata: Metadata = {
-  title: "BLITZR IA — Estudio Creativo y Publicación Multicanal",
-  description:
-    "Plataforma multi-negocio de creación de contenido con IA, edición fotográfica de estudio y publicación directa en Instagram, Facebook, TikTok y WhatsApp.",
+  metadataBase: getSiteUrl(),
+  title: {
+    default: "BLITZR",
+    template: "%s · BLITZR",
+  },
+  description: SITE_DESCRIPTION,
+  applicationName: "BLITZR",
+  openGraph: {
+    title: "BLITZR — Vende por WhatsApp y Facebook con IA",
+    description: SITE_DESCRIPTION,
+    type: "website",
+    locale: "es_MX",
+    siteName: "BLITZR",
+    url: "/",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "BLITZR — Vende por WhatsApp y Facebook con IA",
+    description: SITE_DESCRIPTION,
+  },
+  appleWebApp: { capable: true, title: "BLITZR", statusBarStyle: "black-translucent" },
+  icons: { apple: "/apple-touch-icon.png" },
 };
+
+export const viewport: Viewport = { themeColor: "#080707" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="es"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${bricolage.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
+      <head>
+        {/* Aplica el modo claro guardado antes de pintar, para que no parpadee en oscuro */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+      </head>
       <body className="min-h-full flex flex-col">
         {children}
         {/* Sistema de notificaciones global */}
-        <Toaster closeButton position="bottom-right" richColors />
+        <Toaster theme="dark" closeButton position="bottom-right" richColors />
       </body>
     </html>
   );

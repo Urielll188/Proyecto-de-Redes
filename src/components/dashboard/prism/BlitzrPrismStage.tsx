@@ -117,7 +117,7 @@ export function BlitzrPrismStage({
         >
           <svg
             viewBox="0 0 500 500"
-            className="w-full h-full drop-shadow-[0_0_40px_rgba(6,182,212,0.35)]"
+            className="w-full h-full drop-shadow-[0_0_40px_rgba(189,108,43,0.35)]"
           >
             <defs>
               {/* Linear Gradients for 3D Facets */}

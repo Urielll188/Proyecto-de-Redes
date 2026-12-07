@@ -378,6 +378,8 @@ model Business {
   contentVaults      ContentVault[]
   socialAccounts     SocialAccount[]
   publications       Publication[]
+  payments           Payment[]
+  clientAccount      ClientAccount?
 
   createdAt        DateTime          @default(now())
   updatedAt        DateTime          @updatedAt
@@ -613,4 +615,31 @@ model WhatsappInstance {
   connectedAt  DateTime?
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
+}
+
+/// Acuerdo comercial con un negocio que atiende el equipo de BLITZR (cada cliente paga distinto).
+model ClientAccount {
+  businessId    String    @id
+  business      Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  agreement     String?   @db.Text
+  monthlyAmount Decimal?  @db.Decimal(12, 2)
+  nextPaymentAt DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+/// Pago recibido en persona (efectivo, transferencia...) y créditos entregados.
+model Payment {
+  id           String   @id @default(uuid())
+  businessId   String
+  business     Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  amount       Decimal  @db.Decimal(12, 2)
+  currency     String   @default("MXN")
+  method       String
+  concept      String
+  credits      Int      @default(0)
+  recordedById String
+  createdAt    DateTime @default(now())
+
+  @@index([businessId, createdAt])
 }

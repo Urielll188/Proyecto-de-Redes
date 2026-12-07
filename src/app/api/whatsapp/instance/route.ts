@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { BusinessAccessError, requireBusiness } from '@/lib/business/context'
+import { NO_CREDITS_MESSAGE } from '@/lib/billing/ai-credits'
 import { EvolutionError } from '@/lib/whatsapp/evolution'
 import { connectWhatsapp, disconnectWhatsapp, getWhatsappStatus } from '@/lib/whatsapp/instance-service'
 
@@ -42,6 +43,7 @@ const connectBody = z.object({
 export async function POST(req: NextRequest) {
   try {
     const { business } = await requireBusiness({ permission: 'whatsapp.connect' })
+    if (business.creditsBalance < 1) return NextResponse.json({ ok: false, error: NO_CREDITS_MESSAGE }, { status: 402 })
     const body = connectBody.safeParse(await req.json().catch(() => ({})))
     if (!body.success) return NextResponse.json({ ok: false, error: body.error.issues[0]?.message }, { status: 400 })
     return NextResponse.json({ ok: true, whatsapp: await connectWhatsapp(prisma, business.id, undefined, body.data.phoneNumber) })

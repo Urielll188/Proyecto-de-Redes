@@ -1,8 +1,11 @@
 @import "tailwindcss";
 
+/* BLITZR v3 — negro profundo, acento cobre y toques de color (violeta, turquesa, rosa, lima). */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: dark;
+  --background: #080707;
+  --foreground: #f6efe8;
+  --glass: rgba(22, 19, 17, .62);
 }
 
 @theme inline {
@@ -10,17 +13,165 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-bricolage);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+@theme {
+  --color-surface: #14110f;
+  --color-raised: #1d1916;
+  --color-line: #2a2522;
+  --color-muted: #b3a89d;
+
+  /* Colores de acento de la versión 3 */
+  --color-pink: #ff5fa2;
+  --color-gold: #ffd36b;
+  --color-lime: #d4ff3a;
+  --color-grape: #7c5cff;
+  --color-tile-violet: #1f1838;
+  --color-tile-violet-ink: #cbbcff;
+  --color-tile-teal: #0c2e2a;
+  --color-tile-teal-ink: #7ff0dc;
+
+  /* Las pantallas antiguas usan cian, azul y morado: todas heredan el acento de la marca. */
+  --color-accent: #eba463;
+  --color-cyan-200: #f9dcbf; --color-cyan-300: #f5c08a; --color-cyan-400: #eba463; --color-cyan-500: #bd6c2b;
+  --color-cyan-600: #a35a20; --color-cyan-700: #824719; --color-cyan-800: #5f3514; --color-cyan-900: #42260f; --color-cyan-950: #2a190b;
+  --color-sky-300: #f5c08a; --color-sky-400: #eba463; --color-sky-500: #bd6c2b; --color-sky-600: #a35a20;
+  --color-blue-300: #f5c08a; --color-blue-400: #eba463; --color-blue-500: #bd6c2b; --color-blue-600: #a35a20;
+  --color-blue-700: #824719; --color-blue-900: #42260f; --color-blue-950: #2a190b;
+  --color-indigo-300: #f5c08a; --color-indigo-400: #eba463; --color-indigo-500: #bd6c2b; --color-indigo-600: #a35a20; --color-indigo-950: #2a190b;
+  --color-violet-300: #f5c08a; --color-violet-400: #eba463; --color-violet-500: #bd6c2b; --color-violet-600: #a35a20;
+  --color-purple-200: #f9dcbf; --color-purple-300: #f5c08a; --color-purple-400: #eba463; --color-purple-500: #bd6c2b;
+  --color-purple-600: #a35a20; --color-purple-700: #824719; --color-purple-900: #42260f; --color-purple-950: #2a190b;
+  --color-fuchsia-400: #eba463; --color-fuchsia-500: #bd6c2b; --color-fuchsia-600: #a35a20;
+
+  /* Grises cálidos; el 500 es más claro que el original para que el texto pequeño se lea. */
+  --color-zinc-100: #f2efeb; --color-zinc-200: #e0dbd5; --color-zinc-300: #cbc4bd; --color-zinc-400: #a8a09a;
+  --color-zinc-500: #8f8781; --color-zinc-600: #6b645f; --color-zinc-700: #443e3a; --color-zinc-800: #2c2825;
+  --color-zinc-900: #1a1716; --color-zinc-950: #0f0d0c;
+}
+
+
+/* ---------- Modo claro ----------
+   Se activa con <html data-theme="light">. En vez de reescribir cada pantalla, se cambian los colores base:
+   blanco y negro se invierten, los grises se voltean y los acentos se oscurecen para leerse sobre claro. */
+html[data-theme="light"]:has([data-dashboard]) {
+  color-scheme: light;
+  --background: #f5f3ee;
+  --foreground: #1a1613;
+  --glass: rgba(255, 255, 255, .62);
+  --color-surface: #ffffff;
+  --color-raised: #efece6;
+  --color-line: #e2ddd5;
+  --color-muted: #6b625a;
+  --color-accent: #b0591a;
+  --color-white: #1a1613;
+  --color-black: #ffffff;
+  --color-gold: #b7791f;
+  --color-tile-violet: #d9ccff;
+  --color-tile-violet-ink: #24145c;
+  --color-tile-teal: #b5f5e8;
+  --color-tile-teal-ink: #064a40;
+  --color-cyan-200: #7a3f12; --color-cyan-300: #8f4a16; --color-cyan-400: #b0591a; --color-cyan-500: #c4692a; --color-cyan-600: #a35a20; --color-cyan-700: #e3b48a; --color-cyan-800: #efcfb1; --color-cyan-900: #f7e3d0; --color-cyan-950: #fbf0e5;
+  --color-sky-300: #8f4a16; --color-sky-400: #b0591a; --color-sky-500: #c4692a; --color-sky-600: #a35a20;
+  --color-blue-300: #8f4a16; --color-blue-400: #b0591a; --color-blue-500: #c4692a; --color-blue-600: #a35a20; --color-blue-700: #e3b48a; --color-blue-900: #f7e3d0; --color-blue-950: #fbf0e5;
+  --color-indigo-300: #8f4a16; --color-indigo-400: #b0591a; --color-indigo-500: #c4692a; --color-indigo-600: #a35a20; --color-indigo-950: #fbf0e5;
+  --color-violet-300: #8f4a16; --color-violet-400: #b0591a; --color-violet-500: #c4692a; --color-violet-600: #a35a20;
+  --color-purple-200: #7a3f12; --color-purple-300: #8f4a16; --color-purple-400: #b0591a; --color-purple-500: #c4692a; --color-purple-600: #a35a20; --color-purple-700: #e3b48a; --color-purple-900: #f7e3d0; --color-purple-950: #fbf0e5;
+  --color-fuchsia-400: #b0591a; --color-fuchsia-500: #c4692a; --color-fuchsia-600: #a35a20;
+  --color-zinc-100: #1a1613; --color-zinc-200: #2c2622; --color-zinc-300: #433b35; --color-zinc-400: #6b625a; --color-zinc-500: #857b72; --color-zinc-600: #a39990; --color-zinc-700: #cfc8bf; --color-zinc-800: #e2ddd5; --color-zinc-900: #efece6; --color-zinc-950: #f7f5f1;
+  --color-emerald-200: #065f46; --color-emerald-300: #047857; --color-emerald-400: #059669; --color-emerald-600: #059669; --color-emerald-800: #a7f3d0; --color-emerald-900: #d1fae5; --color-emerald-950: #ecfdf5;
+  --color-red-200: #991b1b; --color-red-300: #b91c1c; --color-red-400: #dc2626; --color-red-800: #fecaca; --color-red-900: #fee2e2; --color-red-950: #fef2f2;
+  --color-amber-200: #92400e; --color-amber-300: #b45309; --color-amber-400: #d97706; --color-amber-900: #fef3c7; --color-amber-950: #fffbeb;
+  --color-yellow-100: #713f12; --color-yellow-200: #854d0e; --color-yellow-900: #fef9c3; --color-yellow-950: #fefce8;
+  --color-pink-400: #db2777;
+  --color-neutral-400: #6b625a; --color-neutral-800: #e2ddd5;
+  --color-slate-950: #f7f5f1;
+  --color-gray-100: #1a1613;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* ---------- Movimiento (versión 3) ---------- */
+@keyframes bz-up { from { opacity: 0; transform: translateY(22px) scale(.97) rotate(-1deg) } to { opacity: 1; transform: none } }
+@keyframes bz-draw { from { stroke-dashoffset: var(--len, 400) } to { stroke-dashoffset: 0 } }
+@keyframes bz-fade { from { opacity: 0 } to { opacity: 1 } }
+@keyframes bz-beat { 0%, 100% { transform: scale(1); opacity: 1 } 50% { transform: scale(1.5); opacity: .6 } }
+@keyframes bz-drift1 { from { transform: translate(-40px, -30px) scale(1) } to { transform: translate(60px, 40px) scale(1.25) } }
+@keyframes bz-drift2 { from { transform: translate(40px, 20px) scale(1.1) } to { transform: translate(-50px, -40px) scale(.9) } }
+@keyframes bz-drift3 { from { transform: translate(0, 0) scale(.9) } to { transform: translate(-30px, 60px) scale(1.2) } }
+@keyframes bz-spin { to { transform: rotate(360deg) } }
+@keyframes bz-sheen { from { transform: translateX(-120%) skewX(-20deg) } to { transform: translateX(260%) skewX(-20deg) } }
+@keyframes bz-ticker { to { transform: translateX(-50%) } }
+@keyframes bz-flame { 0%, 100% { transform: translateY(0) scale(1) } 50% { transform: translateY(-3px) scale(1.12) } }
+@keyframes bz-float { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-12px) } }
+@keyframes bz-pop { 0% { transform: scale(1) } 40% { transform: scale(1.3) rotate(-8deg) } 70% { transform: scale(.92) } 100% { transform: scale(1) } }
+@keyframes bz-sheet { from { opacity: 0; transform: scale(.6) translateY(50px) } to { opacity: 1; transform: none } }
+
+.bz-enter { animation: bz-up .55s cubic-bezier(.2, .85, .25, 1.1) both }
+.bz-stagger > * { animation: bz-up .6s cubic-bezier(.2, .85, .25, 1.12) both }
+.bz-stagger > *:nth-child(2) { animation-delay: .07s } .bz-stagger > *:nth-child(3) { animation-delay: .14s }
+.bz-stagger > *:nth-child(4) { animation-delay: .21s } .bz-stagger > *:nth-child(5) { animation-delay: .28s }
+.bz-stagger > *:nth-child(6) { animation-delay: .35s } .bz-stagger > *:nth-child(7) { animation-delay: .42s }
+.bz-stagger > *:nth-child(n + 8) { animation-delay: .49s }
+.bz-press { transition: transform .2s cubic-bezier(.3, 1.7, .6, 1) } .bz-press:active { transform: scale(.94) }
+.bz-glass { background: var(--glass); backdrop-filter: blur(24px) saturate(1.9); -webkit-backdrop-filter: blur(24px) saturate(1.9) }
+.bz-rainbow { background: conic-gradient(#eba463, #ffd36b, #ff5fa2, #7c5cff, #eba463) }
+.bz-no-scrollbar::-webkit-scrollbar { display: none }
+/* Pastilla de color: en oscuro es un tinte del color; en claro, el color sólido con letra oscura. Se usa con style={{ '--c': color }} */
+.bz-tint { color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); border: 1px solid color-mix(in srgb, var(--c) 30%, transparent) }
+html[data-theme="light"]:has([data-dashboard]) .bz-tint { color: #1a1613; background: color-mix(in srgb, var(--c) 60%, white); border-color: transparent }
+
+/* Cambio de tema: un círculo que crece desde donde tocaste */
+@keyframes bz-wipe { from { clip-path: circle(0 at var(--wx, 50%) var(--wy, 50%)) } to { clip-path: circle(150vmax at var(--wx, 50%) var(--wy, 50%)) } }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal }
+::view-transition-new(root) { animation: bz-wipe .7s cubic-bezier(.4, 0, .2, 1) }
+
+/* ---------- Celular: letra más grande ----------
+   Muchas pantallas usan letra de 10 a 12 px, que en computadora se lee pero en un celular queda diminuta.
+   En pantallas angostas se agranda toda la escala, sin tocar cada pantalla. Escala fluida: sube un poco más en celulares grandes. */
+@media (max-width: 767px) {
+  :root {
+    --text-xs: clamp(0.8125rem, 0.76rem + 0.25vw, 0.875rem);
+    --text-xs--line-height: 1.4;
+    --text-sm: clamp(0.9375rem, 0.9rem + 0.2vw, 1rem);
+    --text-sm--line-height: 1.45;
+    --text-base: clamp(1rem, 0.97rem + 0.2vw, 1.0625rem);
+  }
+  .text-\[9px\], .text-\[10px\], .text-\[11px\] { font-size: 0.8125rem; line-height: 1.35 }
+  .text-\[12px\] { font-size: 0.875rem }
+  /* iPhone hace zoom al escribir si la letra del campo es menor a 16 px */
+  input, select, textarea { font-size: max(16px, 1em) }
+}
+
+/* ---------- Uniformidad en el panel ----------
+   Letra: Geist en negritas se ve separada en Android; se aprieta un poco. Las etiquetas en mayúsculas conservan su espaciado. */
+[data-dashboard] { letter-spacing: -0.006em }
+[data-dashboard] :is(.font-semibold, .font-bold, .font-extrabold):not(.uppercase) { letter-spacing: -0.012em }
+[data-dashboard] .tracking-wide:not(.uppercase), [data-dashboard] .tracking-wider:not(.uppercase) { letter-spacing: -0.006em }
+
+/* Encabezados de cada pantalla en celular: si hay un grupo de solo botones, van uno debajo de otro, a lo ancho y del mismo alto. */
+@media (max-width: 639px) {
+  [data-dashboard] main header :is(div, nav):has(> :is(a, button) + :is(a, button)):not([data-inline]):not(:has(> :not(a, button))) {
+    display: flex; flex-direction: column; align-items: stretch; gap: .5rem; width: 100%
+  }
+  [data-dashboard] main header :is(div, nav):has(> :is(a, button) + :is(a, button)):not([data-inline]):not(:has(> :not(a, button))) > :is(a, button) {
+    width: 100%; justify-content: center; min-height: 48px
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

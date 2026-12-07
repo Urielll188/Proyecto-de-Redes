@@ -40,7 +40,7 @@ export const MODULES: Record<ModuleKey, ModuleDefinition> = {
     key: 'ventas_ia',
     name: 'Vendedora IA',
     description: 'Responde a los clientes por WhatsApp con tu catálogo, resuelve dudas y cierra ventas o citas.',
-    href: '/dashboard/ventas',
+    href: '/dashboard/contactos',
     requires: [],
     needsWhatsapp: true,
   },

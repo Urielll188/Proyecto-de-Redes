@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/utils/supabase/server'
 import { prisma } from '@/lib/prisma'
 import sharp, { type OverlayOptions } from 'sharp'
+import { withCredits } from '@/lib/billing/with-credits'
 
 export const dynamic = 'force-dynamic'
 
@@ -31,7 +32,7 @@ function wrapText(text: string, maxChars: number = 22): string[] {
   return lines.slice(0, 3)
 }
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   try {
     // 1. Validar sesión con Supabase Auth
     const supabase = await createClient()
@@ -359,3 +360,5 @@ export async function POST(request: NextRequest) {
     )
   }
 }
+
+export const POST = withCredits(0, 'Banner', handlePost)

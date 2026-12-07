@@ -1524,7 +1524,7 @@ export function EmpresaStepper({ userId, initialData }: EmpresaStepperProps) {
           {/* TARJETA / MODAL DE DIAGNÓSTICO INTELIGENTE BLITZR (3 MODELOS) */}
           {showDiagnosticModal && diagnosticoIA && (
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md p-4 overflow-y-auto select-auto">
-              <div className="w-full max-w-3xl bg-zinc-950/95 border border-cyan-500/30 rounded-3xl p-6 md:p-7 shadow-[0_0_50px_rgba(6,182,212,0.18)] space-y-5 my-auto">
+              <div className="w-full max-w-3xl bg-zinc-950/95 border border-cyan-500/30 rounded-3xl p-6 md:p-7 shadow-[0_0_50px_rgba(189,108,43,0.18)] space-y-5 my-auto">
                 {/* Header */}
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-zinc-800/80 pb-4">
                   <div className="space-y-1">
@@ -1664,7 +1664,7 @@ export function EmpresaStepper({ userId, initialData }: EmpresaStepperProps) {
                           onClick={() => setSelectedModelo(opt.id)}
                           className={`text-left p-3.5 rounded-2xl border transition-all cursor-pointer ${
                             active
-                              ? 'bg-cyan-500/15 border-cyan-400 text-white shadow-[0_0_20px_rgba(34,211,238,0.15)]'
+                              ? 'bg-cyan-500/15 border-cyan-400 text-white shadow-[0_0_20px_rgba(189,108,43,0.15)]'
                               : 'bg-zinc-900/60 border-zinc-800 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
                           }`}
                         >
@@ -1686,7 +1686,7 @@ export function EmpresaStepper({ userId, initialData }: EmpresaStepperProps) {
                     onClick={() =>
                       executeCampaignGeneration(pendingMode, selectedModelo, diagnosticoIA)
                     }
-                    className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-gradient-to-r from-cyan-400 to-blue-500 hover:from-cyan-300 hover:to-blue-400 text-slate-950 font-bold text-xs tracking-wide shadow-[0_0_25px_rgba(34,211,238,0.35)] transition cursor-pointer"
+                    className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-gradient-to-r from-cyan-400 to-blue-500 hover:from-cyan-300 hover:to-blue-400 text-slate-950 font-bold text-xs tracking-wide shadow-[0_0_25px_rgba(189,108,43,0.35)] transition cursor-pointer"
                   >
                     Confirmar Modelo ({selectedModelo.replace('_', ' ')}) y Abrir Estudio Creativo →
                   </button>
@@ -1788,7 +1788,7 @@ export function EmpresaStepper({ userId, initialData }: EmpresaStepperProps) {
                     onClick={() => setActiveChannelTab('tiktok')}
                     className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all duration-200 cursor-pointer flex items-center gap-1.5 ${
                       activeChannelTab === 'tiktok'
-                        ? 'bg-pink-500/20 text-pink-200 border border-pink-500/50 shadow-[0_0_14px_rgba(236,72,153,0.35)]'
+                        ? 'bg-pink-500/20 text-pink-200 border border-pink-500/50 shadow-[0_0_14px_rgba(189,108,43,0.35)]'
                         : 'bg-zinc-950/60 text-zinc-400 border border-white/5 hover:border-white/15 hover:text-zinc-200 hover:bg-zinc-900/40'
                     }`}
                   >
@@ -1801,7 +1801,7 @@ export function EmpresaStepper({ userId, initialData }: EmpresaStepperProps) {
                     onClick={() => setActiveChannelTab('instagram')}
                     className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all duration-200 cursor-pointer flex items-center gap-1.5 ${
                       activeChannelTab === 'instagram'
-                        ? 'bg-purple-500/20 text-purple-200 border border-purple-500/50 shadow-[0_0_14px_rgba(168,85,247,0.35)]'
+                        ? 'bg-purple-500/20 text-purple-200 border border-purple-500/50 shadow-[0_0_14px_rgba(189,108,43,0.35)]'
                         : 'bg-zinc-950/60 text-zinc-400 border border-white/5 hover:border-white/15 hover:text-zinc-200 hover:bg-zinc-900/40'
                     }`}
                   >
@@ -1895,7 +1895,7 @@ export function EmpresaStepper({ userId, initialData }: EmpresaStepperProps) {
                       className={`flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-semibold rounded-xl transition-all cursor-pointer ${
                         isFeedPublished
                           ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 shadow-[0_0_15px_rgba(16,185,129,0.2)]'
-                          : 'bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white shadow-[0_0_20px_rgba(168,85,247,0.3)] active:scale-95'
+                          : 'bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white shadow-[0_0_20px_rgba(189,108,43,0.3)] active:scale-95'
                       } disabled:opacity-40 disabled:cursor-not-allowed`}
                       title={
                         isVideoMedia
@@ -2000,7 +2000,7 @@ export function EmpresaStepper({ userId, initialData }: EmpresaStepperProps) {
               <button
                 type="button"
                 onClick={goToStep3}
-                className="w-full sm:w-auto px-6 py-3 rounded-xl bg-gradient-to-r from-blue-600 via-cyan-500 to-emerald-500 hover:from-blue-500 hover:to-emerald-400 text-white font-bold text-xs md:text-sm shadow-[0_0_25px_rgba(6,182,212,0.3)] hover:shadow-[0_0_30px_rgba(6,182,212,0.45)] transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] flex-shrink-0"
+                className="w-full sm:w-auto px-6 py-3 rounded-xl bg-gradient-to-r from-blue-600 via-cyan-500 to-emerald-500 hover:from-blue-500 hover:to-emerald-400 text-white font-bold text-xs md:text-sm shadow-[0_0_25px_rgba(189,108,43,0.3)] hover:shadow-[0_0_30px_rgba(189,108,43,0.45)] transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] flex-shrink-0"
               >
                 <span>Ir al Estudio Visual</span>
                 <span>→</span>
@@ -2031,7 +2031,7 @@ export function EmpresaStepper({ userId, initialData }: EmpresaStepperProps) {
                   onClick={() => setShowCmoStrategyPanel((prev) => !prev)}
                   className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1.5 ${
                     showCmoStrategyPanel
-                      ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/50 shadow-[0_0_15px_rgba(6,182,212,0.25)]'
+                      ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/50 shadow-[0_0_15px_rgba(189,108,43,0.25)]'
                       : 'bg-zinc-900/80 text-zinc-300 border-white/10 hover:border-cyan-400/40 hover:text-white'
                   }`}
                 >
@@ -2368,7 +2368,7 @@ export function EmpresaStepper({ userId, initialData }: EmpresaStepperProps) {
 
               {/* COLUMNA DERECHA: SALA DE CHAT CREATIVA IA (COPILOTO DE DISEÑO EN VIVO) + AJUSTES MANUALES */}
               <div className="lg:col-span-6 space-y-4">
-                <div className="bg-zinc-900/90 border border-cyan-500/30 rounded-2xl p-5 shadow-[0_0_40px_rgba(6,182,212,0.12)] flex flex-col justify-between space-y-4">
+                <div className="bg-zinc-900/90 border border-cyan-500/30 rounded-2xl p-5 shadow-[0_0_40px_rgba(189,108,43,0.12)] flex flex-col justify-between space-y-4">
                   {/* Cabecera del Copiloto */}
                   <div className="flex items-start justify-between gap-3 border-b border-zinc-800 pb-3.5">
                     <div className="space-y-1">
@@ -2588,7 +2588,7 @@ export function EmpresaStepper({ userId, initialData }: EmpresaStepperProps) {
             </div>
 
           {/* ================= SECCIÓN 1: COPYS DE ACCIÓN INMEDIATA (ESTADOS WA + FB MARKETPLACE + LINK WA.ME) ================= */}
-          <div className="bg-zinc-900/90 border border-cyan-500/25 rounded-2xl p-5 md:p-6 shadow-[0_0_40px_rgba(6,182,212,0.1)] space-y-5">
+          <div className="bg-zinc-900/90 border border-cyan-500/25 rounded-2xl p-5 md:p-6 shadow-[0_0_40px_rgba(189,108,43,0.1)] space-y-5">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-zinc-800/90 pb-4">
               <div className="space-y-1">
                 <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-cyan-300 text-[11px] font-bold uppercase tracking-wider">

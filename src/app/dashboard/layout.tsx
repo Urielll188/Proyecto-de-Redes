@@ -1,39 +1,33 @@
-import { createClient } from '@/utils/supabase/server'
-import { prisma } from '@/lib/prisma'
 import { redirect } from 'next/navigation'
 import { DashboardShell } from '@/components/dashboard/DashboardShell'
+import { isPlatformAdmin } from '@/lib/admin/access'
+import { getBusinessContext } from '@/lib/business/context'
+import { listMemberships } from '@/lib/business/service'
+import { prisma } from '@/lib/prisma'
 
 export const dynamic = 'force-dynamic'
 
-export default async function DashboardLayout({
-  children,
-}: {
-  children: React.ReactNode
-}) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
+  // El middleware ya exige sesión; sin negocio todavía → alta guiada.
+  const ctx = await getBusinessContext()
+  if (!ctx) redirect('/onboarding')
 
-  if (!user) redirect('/login')
-
-  const dbUser = await prisma.user.findUnique({
-    where: { supabaseAuthId: user.id },
-    select: {
-      creditsBalance: true,
-      _count: { select: { contentVaults: true } }
-    }
-  })
-
-  const creditsBalance = dbUser?.creditsBalance ?? 0
-  const vaultCount = dbUser?._count?.contentVaults ?? 0
-  const userEmail = user.email || 'usuario@blitzr.ai'
-  const userName = user.user_metadata?.full_name || user.email?.split('@')[0] || 'Usuario'
+  const memberships = await listMemberships(prisma, ctx.user.id)
 
   return (
     <DashboardShell
-      creditsBalance={creditsBalance}
-      userEmail={userEmail}
-      userName={userName}
-      vaultCount={vaultCount}
+      creditsBalance={ctx.business.creditsBalance}
+      userEmail={ctx.user.email}
+      userName={ctx.user.name || ctx.user.email.split('@')[0]}
+      isPlatformAdmin={isPlatformAdmin(ctx.user.email)}
+      activeBusiness={{
+        id: ctx.business.id,
+        name: ctx.business.name,
+        nicheKey: ctx.business.nicheKey,
+        enabledModules: ctx.business.enabledModules,
+      }}
+      activeRole={ctx.role}
+      memberships={memberships.map((m) => ({ businessId: m.business.id, name: m.business.name, role: m.role }))}
     >
       {children}
     </DashboardShell>

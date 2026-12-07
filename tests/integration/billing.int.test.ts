@@ -27,7 +27,7 @@ describe.skipIf(!url)('facturación por negocio (integración)', async () => {
     await billing.applyCheckoutFulfillment(args)
     await billing.applyCheckoutFulfillment(args)
     const after = await prisma.business.findUniqueOrThrow({ where: { id: b.id } })
-    expect(after.creditsBalance).toBe(60)
+    expect(after.creditsBalance).toBe(50)
     expect(after.planType).toBe('PAY_AS_YOU_GO')
     expect(await billing.getBillingTransactions(b.id)).toHaveLength(1)
   })

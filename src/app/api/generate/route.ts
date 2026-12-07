@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { GoogleGenerativeAI, SchemaType, type ResponseSchema } from '@google/generative-ai'
 import { createClient } from '@/utils/supabase/server'
 import { prisma } from '@/lib/prisma'
+import { withCredits } from '@/lib/billing/with-credits'
 
 export const dynamic = 'force-dynamic'
 
@@ -58,7 +59,7 @@ const responseSchema: ResponseSchema = {
   ],
 }
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   try {
     // 1. Validar autenticación del usuario con Supabase Auth
     const supabase = await createClient()
@@ -243,3 +244,5 @@ Reglas:
     )
   }
 }
+
+export const POST = withCredits(1, 'Contenido con IA', handlePost)

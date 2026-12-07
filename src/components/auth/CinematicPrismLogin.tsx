@@ -59,11 +59,11 @@ export function CinematicPrismLogin({ onLoginSuccess }: CinematicPrismLoginProps
     }
 
     const colors = [
-      'rgba(56, 189, 248, ', // cyan
-      'rgba(99, 102, 241, ', // indigo
-      'rgba(168, 85, 247, ', // purple
-      'rgba(236, 72, 153, ', // pink
-      'rgba(147, 51, 234, ', // violet
+      'rgba(189,108,43, ', // cyan
+      'rgba(189,108,43, ', // indigo
+      'rgba(189,108,43, ', // purple
+      'rgba(189,108,43, ', // pink
+      'rgba(189,108,43, ', // violet
     ]
 
     const rays: Ray[] = []
@@ -326,8 +326,8 @@ export function CinematicPrismLogin({ onLoginSuccess }: CinematicPrismLoginProps
               group relative flex items-center justify-center gap-3.5 px-8 py-3 rounded-full
               bg-[#08080f]/90 hover:bg-[#0f0f1a] text-white text-sm font-semibold tracking-wide
               border border-purple-500/40 hover:border-cyan-400/60
-              shadow-[0_0_25px_rgba(147,51,234,0.3),inset_0_0_14px_rgba(168,85,247,0.15)]
-              hover:shadow-[0_0_35px_rgba(56,189,248,0.5),inset_0_0_20px_rgba(147,51,234,0.3)]
+              shadow-[0_0_25px_rgba(189,108,43,0.3),inset_0_0_14px_rgba(189,108,43,0.15)]
+              hover:shadow-[0_0_35px_rgba(189,108,43,0.5),inset_0_0_20px_rgba(189,108,43,0.3)]
               transition-all duration-300 transform hover:scale-[1.03] active:scale-[0.98]
               disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer
             `}

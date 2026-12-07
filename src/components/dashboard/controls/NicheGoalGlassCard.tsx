@@ -39,7 +39,7 @@ export function NicheGoalGlassCard({
       {/* 1. NICHO DE NEGOCIO */}
       <div className="space-y-2.5">
         <div className="flex items-center gap-2">
-          <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.9)]" />
+          <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 shadow-[0_0_8px_rgba(189,108,43,0.9)]" />
           <label className="text-[11px] font-bold uppercase tracking-wider text-zinc-300">
             Nicho de Negocio
           </label>
@@ -55,7 +55,7 @@ export function NicheGoalGlassCard({
                 onClick={() => onNicheChange(option)}
                 className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all duration-200 cursor-pointer ${
                   active
-                    ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/50 shadow-[0_0_14px_rgba(6,182,212,0.4)]'
+                    ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/50 shadow-[0_0_14px_rgba(189,108,43,0.4)]'
                     : 'bg-zinc-950/60 text-zinc-400 border border-white/5 hover:border-white/15 hover:text-zinc-200 hover:bg-zinc-900/40'
                 } disabled:opacity-50 disabled:cursor-not-allowed`}
               >
@@ -69,7 +69,7 @@ export function NicheGoalGlassCard({
       {/* 2. OBJETIVO DE CONVERSIÓN */}
       <div className="space-y-2.5 pt-3 border-t border-white/[0.08]">
         <div className="flex items-center gap-2">
-          <span className="w-1.5 h-1.5 rounded-full bg-purple-400 shadow-[0_0_8px_rgba(168,85,247,0.9)]" />
+          <span className="w-1.5 h-1.5 rounded-full bg-purple-400 shadow-[0_0_8px_rgba(189,108,43,0.9)]" />
           <label className="text-[11px] font-bold uppercase tracking-wider text-zinc-300">
             Objetivo de Conversión
           </label>
@@ -85,7 +85,7 @@ export function NicheGoalGlassCard({
                 onClick={() => onGoalChange(option)}
                 className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all duration-200 cursor-pointer ${
                   active
-                    ? 'bg-purple-500/20 text-purple-200 border border-purple-400/50 shadow-[0_0_14px_rgba(168,85,247,0.4)]'
+                    ? 'bg-purple-500/20 text-purple-200 border border-purple-400/50 shadow-[0_0_14px_rgba(189,108,43,0.4)]'
                     : 'bg-zinc-950/60 text-zinc-400 border border-white/5 hover:border-white/15 hover:text-zinc-200 hover:bg-zinc-900/40'
                 } disabled:opacity-50 disabled:cursor-not-allowed`}
               >

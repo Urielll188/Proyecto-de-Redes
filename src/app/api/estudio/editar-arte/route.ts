@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { GoogleGenAI } from '@google/genai'
+import { withCredits } from '@/lib/billing/with-credits'
 
 export const dynamic = 'force-dynamic'
 
@@ -176,7 +177,7 @@ function applyHeuristicDesignEdit(mensaje: string, current: Required<CanvasState
   }
 }
 
-export async function POST(req: NextRequest) {
+async function handlePost(req: NextRequest) {
   let body: { mensaje?: string; estado_actual?: CanvasStateInput } = {}
   try {
     body = await req.json()
@@ -255,7 +256,7 @@ Devuelve ÚNICAMENTE un objeto JSON con estas llaves exactas:
   "nuevo_prompt_fondo": "string"
 }`
 
-    const models = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest']
+    const models = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-flash-lite-latest']
     for (const modelName of models) {
       try {
         const response = await Promise.race([
@@ -307,3 +308,5 @@ Devuelve ÚNICAMENTE un objeto JSON con estas llaves exactas:
 
   return NextResponse.json(heuristicResult)
 }
+
+export const POST = withCredits(1, 'Edición de arte con IA', handlePost)

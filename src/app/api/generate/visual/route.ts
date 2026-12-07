@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/utils/supabase/server'
 import { prisma } from '@/lib/prisma'
 import sharp from 'sharp'
+import { withCredits } from '@/lib/billing/with-credits'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
@@ -142,7 +143,7 @@ async function generateProceduralBackdrop(mood: BackdropMood = 'editorial-dark')
   return sharp(Buffer.from(svg)).png().toBuffer()
 }
 
-export async function POST(request: NextRequest) {
+async function handlePost(request: NextRequest) {
   try {
     const supabase = await createClient()
     const {
@@ -284,3 +285,5 @@ export async function POST(request: NextRequest) {
     )
   }
 }
+
+export const POST = withCredits(0, 'Imagen de campaña', handlePost)

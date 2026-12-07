@@ -257,7 +257,7 @@ export function Step1ActionPanel({
     >
       {/* 1. TOP ROW: MOTOR GEMINI BADGE & COMPACT MEDIA DROPZONE */}
       <div className="flex items-center justify-between gap-2">
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-400/30 text-cyan-300 text-xs font-medium shadow-[0_0_12px_rgba(6,182,212,0.15)] select-none">
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-400/30 text-cyan-300 text-xs font-medium shadow-[0_0_12px_rgba(189,108,43,0.15)] select-none">
           <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
           <span>✨ MOTOR GEMINI LISTO</span>
         </div>
@@ -336,7 +336,7 @@ export function Step1ActionPanel({
       )}
 
       {/* 3. IDEA INPUT GLASS BOX */}
-      <div className="rounded-2xl bg-zinc-900/70 backdrop-blur-xl border border-white/15 p-3.5 shadow-2xl focus-within:border-cyan-400/50 focus-within:shadow-[0_0_20px_rgba(6,182,212,0.15)] transition-all space-y-2.5">
+      <div className="rounded-2xl bg-zinc-900/70 backdrop-blur-xl border border-white/15 p-3.5 shadow-2xl focus-within:border-cyan-400/50 focus-within:shadow-[0_0_20px_rgba(189,108,43,0.15)] transition-all space-y-2.5">
         {/* BARRA COMPACTA: ¿TIENES PÁGINA WEB? -> IMPORTAR CON IA */}
         <div className="pb-2 border-b border-white/10 space-y-1.5">
           <div className="flex items-center justify-between gap-2">
@@ -418,7 +418,7 @@ export function Step1ActionPanel({
                     disabled={isGenerating}
                     className={`text-[11px] px-2.5 py-1 rounded-full font-medium transition-all cursor-pointer ${
                       active
-                        ? 'bg-cyan-500/25 text-cyan-200 border border-cyan-400/60 shadow-[0_0_10px_rgba(6,182,212,0.3)]'
+                        ? 'bg-cyan-500/25 text-cyan-200 border border-cyan-400/60 shadow-[0_0_10px_rgba(189,108,43,0.3)]'
                         : 'bg-white/[0.04] text-zinc-400 border border-white/10 hover:border-white/20 hover:text-zinc-200'
                     } disabled:opacity-50`}
                   >
@@ -447,7 +447,7 @@ export function Step1ActionPanel({
                     disabled={isGenerating}
                     className={`text-[11px] px-2.5 py-1 rounded-full font-medium transition-all cursor-pointer ${
                       active
-                        ? 'bg-purple-500/25 text-purple-200 border border-purple-400/60 shadow-[0_0_10px_rgba(168,85,247,0.3)]'
+                        ? 'bg-purple-500/25 text-purple-200 border border-purple-400/60 shadow-[0_0_10px_rgba(189,108,43,0.3)]'
                         : 'bg-white/[0.04] text-zinc-400 border border-white/10 hover:border-white/20 hover:text-zinc-200'
                     } disabled:opacity-50`}
                   >
@@ -496,7 +496,7 @@ export function Step1ActionPanel({
           type="button"
           onClick={() => onGenerate('strategic')}
           disabled={isGenerating || isUploadingToStorage}
-          className="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-blue-600 via-cyan-500 to-emerald-500 hover:from-blue-500 hover:to-emerald-400 text-white font-bold text-xs md:text-sm shadow-[0_0_25px_rgba(6,182,212,0.3)] hover:shadow-[0_0_30px_rgba(6,182,212,0.45)] transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer active:scale-[0.98]"
+          className="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-blue-600 via-cyan-500 to-emerald-500 hover:from-blue-500 hover:to-emerald-400 text-white font-bold text-xs md:text-sm shadow-[0_0_25px_rgba(189,108,43,0.3)] hover:shadow-[0_0_30px_rgba(189,108,43,0.45)] transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer active:scale-[0.98]"
         >
           {isGenerating && generationMode === 'strategic' ? (
             <span className="flex items-center gap-1.5">
