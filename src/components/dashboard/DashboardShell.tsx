@@ -1,446 +1,220 @@
 'use client'
 
-import React, { useState, useEffect, useRef, useTransition } from 'react'
+import { useState, useTransition, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { motion } from 'framer-motion'
-import { toast } from 'sonner'
 import type { MemberRole } from '@prisma/client'
 import {
-  Sparkles,
-  Archive,
-  CreditCard,
-  Share2,
-  X,
-  Menu,
-  Building2,
-  ChevronDown,
-  Check,
-  Plus,
-  Users,
-  Contact,
-  Package,
-  Settings,
-  MessageSquare,
-  Loader2,
+  Archive, Building2, CalendarDays, ChartNoAxesColumn, Contact, CreditCard, Crosshair, House, MessageCircle,
+  Package, RotateCcw, Share2, ShieldCheck, ShoppingBag, Sparkles, Users, X, type LucideIcon,
+  MessagesSquare,
+  Bot,
+  Camera,
+  PenLine,
+  UsersRound,
 } from 'lucide-react'
-import { CinematicWarpTransition } from '@/components/transitions/CinematicWarpTransition'
-import { can, ROLE_LABELS } from '@/lib/business/permissions'
-import { hasModule, MODULES } from '@/lib/business/modules'
-import { getNiche } from '@/lib/business/niches'
+import { toast } from 'sonner'
 import { switchBusinessAction } from '@/app/actions/business'
+import { NichoProvider } from '@/context/NichoContext'
+import { MobileNav, type QuickAction } from '@/components/dashboard/MobileNav'
+import { ThemeToggle } from '@/components/ThemeToggle'
+import type { ModuleKey } from '@/lib/business/modules'
+import { can, ROLE_LABELS, type Permission } from '@/lib/business/permissions'
 
-export interface ShellBusinessSummary {
-  id: string
+interface NavItem {
   name: string
-  nicheKey: string
-  enabledModules: string[]
+  href: string
+  icon: LucideIcon
+  module?: ModuleKey
+  permission?: Permission
 }
 
-export interface ShellMembershipItem {
-  businessId: string
-  name: string
-  nicheKey: string
-  role: MemberRole
-}
+const NAV: { title: string; items: NavItem[] }[] = [
+  {
+    title: 'Vender',
+    items: [
+      { name: 'Clientes', href: '/dashboard/contactos', icon: Contact, permission: 'contacts.view' },
+      { name: 'Conversaciones', href: '/dashboard/conversaciones', icon: MessagesSquare, permission: 'contacts.view' },
+      { name: 'Probar vendedora', href: '/dashboard/vendedora', icon: Bot, module: 'ventas_ia', permission: 'business.edit' },
+      { name: 'WhatsApp', href: '/dashboard/whatsapp', icon: MessageCircle, permission: 'whatsapp.connect' },
+      { name: 'Seguimiento', href: '/dashboard/seguimiento', icon: RotateCcw, module: 'seguimiento', permission: 'contacts.view' },
+      { name: 'Cazador', href: '/dashboard/cazador', icon: Crosshair, module: 'cazador', permission: 'campaigns.manage' },
+    ],
+  },
+  {
+    title: 'Publicar',
+    items: [
+      { name: 'Crear contenido', href: '/dashboard/marketing', icon: Sparkles, module: 'marketing', permission: 'marketing.publish' },
+      { name: 'Contenido guardado', href: '/dashboard/history', icon: Archive, module: 'marketing' },
+      { name: 'Grupos de Facebook', href: '/dashboard/grupos', icon: UsersRound, module: 'marketing', permission: 'marketing.publish' },
+      { name: 'Redes sociales', href: '/dashboard/channels', icon: Share2, module: 'marketing' },
+    ],
+  },
+  {
+    title: 'Operar',
+    items: [
+      { name: 'Catálogo', href: '/dashboard/catalogo', icon: Package },
+      { name: 'Pedidos', href: '/dashboard/pedidos', icon: ShoppingBag, module: 'pedidos', permission: 'orders.view' },
+      { name: 'Agenda', href: '/dashboard/agenda', icon: CalendarDays, module: 'agenda', permission: 'appointments.view' },
+      { name: 'Reportes', href: '/dashboard/administracion', icon: ChartNoAxesColumn, module: 'administracion', permission: 'reports.view' },
+    ],
+  },
+  {
+    title: 'Negocio',
+    items: [
+      { name: 'Equipo', href: '/dashboard/equipo', icon: Users },
+      { name: 'Configuración', href: '/dashboard/negocio', icon: Building2, permission: 'business.edit' },
+      { name: 'Créditos y plan', href: '/dashboard/billing', icon: CreditCard },
+    ],
+  },
+]
 
 interface ShellProps {
-  children: React.ReactNode
+  children: ReactNode
   userEmail: string
   userName: string
   creditsBalance: number
-  vaultCount: number
-  activeBusiness: ShellBusinessSummary
+  isPlatformAdmin: boolean
+  activeBusiness: { id: string; name: string; nicheKey: string; enabledModules: string[] }
   activeRole: MemberRole
-  memberships: ShellMembershipItem[]
+  memberships: { businessId: string; name: string; role: MemberRole }[]
 }
 
-export function DashboardShell({
-  children,
-  userEmail,
-  userName,
-  creditsBalance,
-  vaultCount,
-  activeBusiness,
-  activeRole,
-  memberships,
-}: ShellProps) {
-  const [isDrawerOpen, setIsDrawerOpen] = useState(false)
-  const [isSwitcherOpen, setIsSwitcherOpen] = useState(false)
-  const [showArrivalWarp, setShowArrivalWarp] = useState(false)
-  const [isSwitching, startSwitchTransition] = useTransition()
-  const closeTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+export function DashboardShell({ children, userEmail, userName, creditsBalance, isPlatformAdmin, activeBusiness, activeRole, memberships }: ShellProps) {
+  const [open, setOpen] = useState(false)
+  const [switching, startSwitch] = useTransition()
   const pathname = usePathname()
   const router = useRouter()
-  const isRootDashboard = pathname === '/dashboard'
+  const close = () => setOpen(false)
+  // El generador de contenido dibuja su propia pantalla completa.
+  const fullBleed = false
 
-  useEffect(() => {
-    let rafId: number | null = null
-    try {
-      if (typeof window !== 'undefined' && sessionStorage.getItem('blitzr_transition_warp') === 'true') {
-        sessionStorage.removeItem('blitzr_transition_warp')
-        rafId = requestAnimationFrame(() => setShowArrivalWarp(true))
-      }
-    } catch {
-      // ignore
-    }
-    return () => {
-      if (rafId !== null) cancelAnimationFrame(rafId)
-    }
-  }, [])
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setIsDrawerOpen(false)
-        setIsSwitcherOpen(false)
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [])
-
-  const handleMouseEnter = () => {
-    if (closeTimeoutRef.current) {
-      clearTimeout(closeTimeoutRef.current)
-      closeTimeoutRef.current = null
-    }
-    setIsDrawerOpen(true)
-  }
-
-  const handleMouseLeave = () => {
-    if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current)
-    closeTimeoutRef.current = setTimeout(() => {
-      setIsDrawerOpen(false)
-      setIsSwitcherOpen(false)
-    }, 280)
-  }
-
-  const handleSwitchBusiness = (businessId: string, businessName: string) => {
-    if (businessId === activeBusiness.id) {
-      setIsSwitcherOpen(false)
-      return
-    }
-    startSwitchTransition(async () => {
-      const res = await switchBusinessAction(businessId)
-      if (!res.ok) {
-        toast.error(res.error)
+  const changeBusiness = (businessId: string) => {
+    if (businessId === 'nuevo') return router.push('/onboarding')
+    startSwitch(async () => {
+      const result = await switchBusinessAction(businessId)
+      if (!result.ok) {
+        toast.error(result.error)
         return
       }
-      toast.success(`Cambiaste a ${businessName}`)
-      setIsSwitcherOpen(false)
-      setIsDrawerOpen(false)
+      close()
+      router.push('/dashboard')
       router.refresh()
     })
   }
 
-  const niche = getNiche(activeBusiness.nicheKey)
-  const catalogLabel =
-    niche.offeringLabel.plural.charAt(0).toUpperCase() + niche.offeringLabel.plural.slice(1)
+  const allowed = (module?: ModuleKey, permission?: Permission) =>
+    (!module || activeBusiness.enabledModules.includes(module)) && (!permission || can(activeRole, permission))
+  const quickActions: QuickAction[] = [
+    { title: 'Subir productos con foto', text: 'La IA los reconoce y te pregunta lo que falta', href: '/dashboard/catalogo?asistente=1', icon: Camera, color: '#eba463', ok: allowed(undefined, 'catalog.edit') },
+    { title: 'Crear una publicación', text: 'Textos e imágenes para tus redes', href: '/dashboard/marketing', icon: PenLine, color: '#b9a4ff', ok: allowed('marketing', 'marketing.publish') },
+    { title: 'Anotar una venta', text: 'Lo que vendiste en persona', href: '/dashboard/pedidos', icon: ShoppingBag, color: '#5eead4', ok: allowed('pedidos', 'orders.view') },
+    { title: 'Buscar compradores', text: 'Tu plan de cacería con IA', href: '/dashboard/cazador', icon: Crosshair, color: '#ff9ecf', ok: allowed('cazador', 'campaigns.manage') },
+  ].flatMap(({ ok, ...a }) => (ok ? [a] : []))
 
-  const needsWhatsappModule = activeBusiness.enabledModules.some(
-    (key) => key in MODULES && MODULES[key as keyof typeof MODULES].needsWhatsapp
-  )
-
-  const operationItems = [
-    ...(hasModule(activeBusiness.enabledModules, 'marketing') || activeBusiness.enabledModules.length === 0
-      ? [
-          { name: 'Generador AI', href: '/dashboard', icon: Sparkles },
-          { name: 'Bóveda de Contenido', href: '/dashboard/history', icon: Archive },
-          { name: 'Canales Sociales', href: '/dashboard/integrations', icon: Share2 },
-        ]
-      : [{ name: 'Inicio', href: '/dashboard', icon: Sparkles }]),
-    { name: `Catálogo (${catalogLabel})`, href: '/dashboard/catalogo', icon: Package },
-    ...(can(activeRole, 'contacts.view')
-      ? [{ name: 'CRM Contactos', href: '/dashboard/contactos', icon: Contact }]
-      : []),
-    ...(can(activeRole, 'whatsapp.connect') && needsWhatsappModule
-      ? [{ name: 'WhatsApp del Negocio', href: '/dashboard/whatsapp', icon: MessageSquare }]
-      : []),
-  ]
-
-  const managementItems = [
-    { name: 'Equipo e Invitaciones', href: '/dashboard/equipo', icon: Users },
-    ...(can(activeRole, 'business.edit')
-      ? [{ name: 'Perfil y Módulos', href: '/dashboard/negocio', icon: Settings }]
-      : []),
-    { name: 'Créditos y Facturación', href: '/dashboard/billing', icon: CreditCard },
-  ]
-
-  const initial = (userName || userEmail || 'B').charAt(0).toUpperCase()
-
-  return (
-    <div className="relative w-full h-screen bg-[#050507] text-zinc-100 overflow-hidden font-sans select-none">
-      {/* ================= 1. ZONA SENSIBLE TRIGGER STRIP (BORDE IZQUIERDO) ================= */}
-      <div
-        className="fixed inset-y-0 left-0 w-5 z-50 flex items-center justify-start cursor-pointer pointer-events-auto"
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
-        onClick={() => setIsDrawerOpen((prev) => !prev)}
-        aria-label="Abrir menú de navegación"
-      >
-        <div
-          className={`w-[3px] h-24 my-auto rounded-r-full bg-gradient-to-b from-cyan-400 via-purple-500 to-emerald-400 transition-all duration-300 ${
-            isDrawerOpen
-              ? 'opacity-0 scale-y-75'
-              : 'opacity-60 hover:opacity-100 hover:scale-y-110 shadow-[0_0_12px_rgba(34,211,238,0.5)]'
-          }`}
-        />
-      </div>
-
-      {/* ================= 1.1 BOTÓN DE MARCA / NEGOCIO ACTIVO (SUPERIOR IZQUIERDO) ================= */}
-      <button
-        type="button"
-        onClick={() => setIsDrawerOpen((prev) => !prev)}
-        className="fixed top-4 left-4 lg:top-6 lg:left-8 z-40 flex items-center gap-2.5 px-4 py-2 rounded-full bg-white/[0.04] hover:bg-white/[0.08] backdrop-blur-xl border border-white/10 transition-all cursor-pointer pointer-events-auto shadow-[0_4px_24px_rgba(0,0,0,0.4)] group max-w-[60vw] sm:max-w-xs"
-        aria-label="Abrir menú de navegación"
-      >
-        <Menu className="w-4 h-4 text-zinc-300 group-hover:text-white transition-colors shrink-0" />
-        <span className="font-bold text-sm tracking-wider text-white shrink-0">BLITZR</span>
-        <span className="w-[1px] h-3.5 bg-white/15 shrink-0" />
-        <span className="text-xs font-medium text-cyan-300 truncate">{activeBusiness.name}</span>
-      </button>
-
-      {/* Overlay backdrop en móvil */}
-      {isDrawerOpen && (
-        <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 lg:hidden"
-          onClick={() => setIsDrawerOpen(false)}
-          aria-hidden="true"
-        />
-      )}
-
-      {/* ================= 2. DRAWER MAGNÉTICO FLOTANTE ================= */}
-      <motion.aside
-        initial={false}
-        animate={{ x: isDrawerOpen ? 0 : -320 }}
-        transition={{ type: 'spring', damping: 26, stiffness: 240 }}
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
-        className="fixed inset-y-0 left-0 z-50 w-72 md:w-80 bg-[#09090d]/95 backdrop-blur-2xl border-r border-white/10 shadow-[20px_0_50px_rgba(0,0,0,0.8)] flex flex-col justify-between p-6 pointer-events-auto"
-      >
-        <div className="flex-1 overflow-y-auto pr-1">
-          {/* Header de la marca */}
-          <div className="flex items-center justify-between mb-5">
-            <Link
-              href="/dashboard"
-              onClick={() => setIsDrawerOpen(false)}
-              className="group"
-            >
-              <h1 className="text-2xl font-black text-white tracking-wider flex items-center gap-1.5">
-                BLITZR{' '}
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-500 group-hover:from-cyan-300 group-hover:to-blue-400 transition-all">
-                  IA
-                </span>
-              </h1>
-              <p className="text-[11px] font-medium text-zinc-500 tracking-wide mt-0.5">
-                Plataforma multi-negocio
-              </p>
-            </Link>
-            <button
-              type="button"
-              onClick={() => setIsDrawerOpen(false)}
-              className="p-1.5 text-zinc-400 hover:text-white rounded-lg hover:bg-white/5 transition-colors cursor-pointer"
-              aria-label="Cerrar menú"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-
-          {/* Selector de Negocio Activo */}
-          <div className="mb-6 relative">
-            <button
-              type="button"
-              onClick={() => setIsSwitcherOpen((prev) => !prev)}
-              disabled={isSwitching}
-              className="w-full flex items-center justify-between gap-2.5 p-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.07] border border-white/10 transition-colors cursor-pointer text-left"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-lg bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-300 shrink-0">
-                  {isSwitching ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Building2 className="w-4 h-4" />
-                  )}
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-white truncate">{activeBusiness.name}</p>
-                  <p className="text-[10px] text-zinc-400 truncate">
-                    {ROLE_LABELS[activeRole]} · {niche.name.split(' ')[0]}
-                  </p>
-                </div>
-              </div>
-              <ChevronDown
-                className={`w-4 h-4 text-zinc-400 shrink-0 transition-transform ${
-                  isSwitcherOpen ? 'rotate-180' : ''
-                }`}
-              />
-            </button>
-
-            {isSwitcherOpen && (
-              <div className="mt-2 rounded-xl border border-white/15 bg-[#0e0e15] p-1.5 space-y-1 shadow-xl">
-                {memberships.map((m) => {
-                  const isCurrent = m.businessId === activeBusiness.id
-                  return (
-                    <button
-                      key={m.businessId}
-                      type="button"
-                      onClick={() => handleSwitchBusiness(m.businessId, m.name)}
-                      className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left transition-colors cursor-pointer ${
-                        isCurrent
-                          ? 'bg-cyan-500/15 text-cyan-300'
-                          : 'text-zinc-300 hover:bg-white/5'
-                      }`}
-                    >
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold truncate">{m.name}</p>
-                        <p className="text-[10px] text-zinc-500">{ROLE_LABELS[m.role]}</p>
-                      </div>
-                      {isCurrent && <Check className="w-3.5 h-3.5 text-cyan-400 shrink-0" />}
-                    </button>
-                  )
-                })}
-                <div className="pt-1 mt-1 border-t border-white/10">
-                  <Link
-                    href="/onboarding"
-                    onClick={() => setIsDrawerOpen(false)}
-                    className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-emerald-400 hover:bg-emerald-500/10 transition-colors"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    Crear otro negocio
-                  </Link>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Operación y Módulos */}
-          <p className="px-3 mb-2 text-[10px] font-bold uppercase tracking-wider text-zinc-500">
-            Operación
-          </p>
-          <nav className="space-y-1">
-            {operationItems.map((item) => {
-              const isActive =
-                pathname === item.href ||
-                (item.href === '/dashboard/integrations' && pathname === '/dashboard/channels')
-              const Icon = item.icon
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setIsDrawerOpen(false)}
-                  className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
-                    isActive
-                      ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/30 shadow-[0_0_15px_rgba(6,182,212,0.15)]'
-                      : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]'
-                  }`}
-                >
-                  <Icon className={`w-4 h-4 ${isActive ? 'text-cyan-400' : 'text-zinc-500'}`} />
-                  <span className="truncate">{item.name}</span>
-                </Link>
-              )
-            })}
-          </nav>
-
-          {/* Gestión del Negocio */}
-          <div className="mt-6 pt-5 border-t border-white/10">
-            <p className="px-3 mb-2 text-[10px] font-bold uppercase tracking-wider text-zinc-500">
-              Negocio y equipo
-            </p>
-            <nav className="space-y-1">
-              {managementItems.map((item) => {
-                const isActive = pathname === item.href
-                const Icon = item.icon
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setIsDrawerOpen(false)}
-                    className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
-                      isActive
-                        ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/30 shadow-[0_0_15px_rgba(6,182,212,0.15)]'
-                        : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]'
-                    }`}
-                  >
-                    <Icon className={`w-4 h-4 ${isActive ? 'text-cyan-400' : 'text-zinc-500'}`} />
-                    <span className="truncate">{item.name}</span>
-                  </Link>
-                )
-              })}
-            </nav>
-          </div>
-        </div>
-
-        {/* Footer: Perfil en Drawer */}
-        <div className="space-y-3 pt-5 border-t border-white/10">
-          <div className="flex items-center gap-3 p-2.5 bg-white/[0.03] border border-white/10 rounded-xl">
-            <div className="w-9 h-9 rounded-full bg-emerald-950/60 border border-emerald-500/40 text-emerald-400 flex items-center justify-center font-bold text-sm flex-shrink-0">
-              {initial}
-            </div>
-            <div className="overflow-hidden min-w-0">
-              <p className="text-xs font-semibold text-zinc-200 truncate capitalize">
-                {userName || 'Usuario Blitzr'}
-              </p>
-              <p className="text-[11px] text-zinc-500 truncate">{userEmail}</p>
-            </div>
-          </div>
-        </div>
-      </motion.aside>
-
-      {/* ================= 3. WIDGET FLOTANTE SUPERIOR DERECHO ================= */}
-      <div className="fixed top-4 right-4 lg:top-6 lg:right-6 z-40 flex items-center gap-3 px-4 py-2 rounded-full bg-white/[0.04] backdrop-blur-xl border border-white/10 shadow-[0_4px_24px_rgba(0,0,0,0.4)] pointer-events-auto">
-        <Link
-          href="/dashboard/history"
-          className="flex items-center gap-1.5 text-xs text-zinc-300 hover:text-white transition-colors"
-          title="Bóveda de Contenido"
-        >
-          <Archive className="w-3.5 h-3.5 text-zinc-400" />
-          <span className="font-semibold text-zinc-200">{vaultCount}</span>
-        </Link>
-
-        <div className="w-[1px] h-3.5 bg-white/15" />
-
-        <Link
-          href="/dashboard/billing"
-          className="flex items-center gap-1 text-xs text-emerald-400 hover:text-emerald-300 font-semibold transition-colors"
-          title="Créditos del negocio y Facturación"
-        >
-          <span>{creditsBalance}</span>
-          <span className="text-emerald-400">⚡</span>
-        </Link>
-
-        <div className="w-[1px] h-3.5 bg-white/15" />
-
-        <div className="flex items-center gap-2">
-          <div className="w-6 h-6 rounded-full bg-gradient-to-tr from-cyan-500 to-blue-600 text-white flex items-center justify-center font-bold text-xs ring-1 ring-white/20">
-            {initial}
-          </div>
-          <span className="text-xs font-medium text-zinc-200 hidden sm:inline max-w-[120px] truncate">
-            {userName}
-          </span>
-        </div>
-      </div>
-
-      {/* Transición cinemática */}
-      <CinematicWarpTransition
-        active={showArrivalWarp}
-        mode="arrival"
-        durationMs={850}
-        onComplete={() => setShowArrivalWarp(false)}
-      />
-
-      {/* ================= 4. CONTENIDO PRINCIPAL ================= */}
-      <main
-        className={`w-full h-full relative transition-all duration-700 select-text ${
-          showArrivalWarp ? 'opacity-90 scale-[0.98]' : 'opacity-100 scale-100'
-        } ${
-          isRootDashboard
-            ? 'overflow-y-auto overflow-x-hidden lg:overflow-hidden'
-            : 'overflow-y-auto pt-24 pb-12 px-4 md:px-8 max-w-6xl mx-auto'
+  const link = ({ name, href, icon: Icon }: NavItem) => {
+    const active = href === '/dashboard' ? pathname === href : pathname.startsWith(href)
+    return (
+      <Link
+        key={href}
+        href={href}
+        onClick={close}
+        aria-current={active ? 'page' : undefined}
+        className={`bz-press flex min-h-12 items-center gap-3 rounded-2xl px-2 text-[15px] transition-colors ${
+          active ? 'bg-raised font-semibold text-foreground' : 'text-zinc-300 hover:bg-raised hover:text-foreground'
         }`}
       >
-        {children}
-      </main>
+        <span className={`grid size-9 shrink-0 place-items-center rounded-xl ${active ? 'bg-accent text-zinc-950' : 'bg-raised text-muted'}`}>
+          <Icon className="size-[18px]" aria-hidden />
+        </span>
+        {name}
+      </Link>
+    )
+  }
+
+  return (
+    <div data-dashboard className="flex h-dvh w-full flex-col overflow-hidden bg-background text-zinc-100 lg:flex-row">
+      {/* Manchas de color que flotan detrás de todo */}
+      <div aria-hidden className="pointer-events-none fixed inset-0 overflow-hidden">
+        <div className="absolute -left-24 -top-32 size-80 rounded-full bg-accent opacity-[.12] blur-[90px]" />
+        <div className="absolute -right-32 -top-10 size-72 rounded-full bg-grape opacity-[.10] blur-[90px]" />
+      </div>
+
+      {open && <button type="button" aria-label="Cerrar menú" onClick={close} className="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm lg:hidden" />}
+
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 w-[86vw] max-w-[340px] shrink-0 flex-col rounded-r-[28px] border-r border-line bg-surface pb-24 lg:rounded-none lg:static lg:z-10 lg:flex lg:w-64 lg:pb-0 ${open ? 'flex [animation:bz-up_.4s_cubic-bezier(.2,.85,.25,1)_both]' : 'hidden'}`}
+      >
+        <div className="flex items-center justify-between px-5 pt-5">
+          <Link href="/dashboard" onClick={close} className="font-display text-2xl font-bold tracking-tight text-white">
+            BLITZR
+          </Link>
+          <span className="flex items-center gap-1">
+            <ThemeToggle className="size-11 justify-center rounded-full text-zinc-300 hover:bg-raised hover:text-white" />
+            <button type="button" onClick={close} aria-label="Cerrar menú" className="grid size-11 place-items-center lg:hidden">
+              <X className="size-5" aria-hidden />
+            </button>
+          </span>
+        </div>
+
+        <div className="px-3 pb-2 pt-4">
+          <select
+            aria-label="Negocio activo"
+            value={activeBusiness.id}
+            disabled={switching}
+            onChange={(event) => changeBusiness(event.target.value)}
+            className="min-h-11 w-full cursor-pointer rounded-lg border border-line bg-raised px-3 text-sm font-semibold text-white disabled:opacity-60"
+          >
+            {memberships.map((m) => (
+              <option key={m.businessId} value={m.businessId}>
+                {m.name}
+              </option>
+            ))}
+            <option value="nuevo">Crear otro negocio…</option>
+          </select>
+        </div>
+
+        <nav aria-label="Principal" className="flex-1 overflow-y-auto px-3 pb-4">
+          {link({ name: 'Inicio', href: '/dashboard', icon: House })}
+          {NAV.map((group) => {
+            const items = group.items.filter(
+              (item) =>
+                (!item.module || activeBusiness.enabledModules.includes(item.module)) && (!item.permission || can(activeRole, item.permission))
+            )
+            if (items.length === 0) return null
+            return (
+              <div key={group.title} className="mt-5">
+                <p className="px-3 pb-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-zinc-500">{group.title}</p>
+                {items.map(link)}
+              </div>
+            )
+          })}
+          {isPlatformAdmin && (
+            <div className="mt-5 border-t border-line pt-4">{link({ name: 'Administrador BLITZR', href: '/admin', icon: ShieldCheck })}</div>
+          )}
+        </nav>
+
+        <div className="border-t border-line px-5 py-4 text-sm">
+          <Link href="/dashboard/billing" onClick={close} className="flex justify-between text-zinc-300 hover:text-white">
+            Créditos <span className="font-semibold tabular-nums text-accent">{creditsBalance}</span>
+          </Link>
+          <p className="mt-3 truncate font-medium text-zinc-200">{userName}</p>
+          <p className="truncate text-xs text-zinc-500" title={userEmail}>
+            {ROLE_LABELS[activeRole]} · {userEmail}
+          </p>
+        </div>
+      </aside>
+
+      {/* El transform hace que los elementos "fixed" de cada pantalla queden dentro del contenido y no tapen el menú. */}
+      <div className="relative z-10 min-h-0 min-w-0 flex-1 transform-[translateZ(0)]">
+        <NichoProvider userEmail={userEmail}>
+          <main className="h-full overflow-y-auto overflow-x-hidden">
+            {fullBleed ? children : <div className="mx-auto max-w-6xl px-4 pb-32 pt-6 sm:px-8 sm:pt-10 lg:pb-10">{children}</div>}
+          </main>
+        </NichoProvider>
+      </div>
+
+      <MobileNav onOpenMenu={() => setOpen((v) => !v)} menuOpen={open} actions={quickActions} />
     </div>
   )
 }

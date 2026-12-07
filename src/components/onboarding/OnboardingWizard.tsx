@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useTransition } from 'react'
+import React, { type CSSProperties, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { toast } from 'sonner'
@@ -26,9 +26,9 @@ interface OnboardingWizardProps {
 }
 
 const KIND_LABELS: Record<NicheTemplate['kind'], { label: string; color: string }> = {
-  PRODUCTS: { label: 'Productos', color: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30' },
-  SERVICES: { label: 'Servicios', color: 'bg-purple-500/15 text-purple-300 border-purple-500/30' },
-  MIXED: { label: 'Productos y servicios', color: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' },
+  PRODUCTS: { label: 'Productos', color: '#eba463' },
+  SERVICES: { label: 'Servicios', color: '#b9a4ff' },
+  MIXED: { label: 'Productos y servicios', color: '#5eead4' },
 }
 
 export function OnboardingWizard({ userName, hasExistingBusiness }: OnboardingWizardProps) {
@@ -118,80 +118,105 @@ export function OnboardingWizard({ userName, hasExistingBusiness }: OnboardingWi
     })
   }
 
+  const fieldClass =
+    'min-h-12 w-full rounded-[18px] border border-[#2a2522] bg-[#1d1916] px-4 py-3 text-sm text-[#f6efe8] placeholder:text-[#b3a89d]/65 transition-colors focus:border-[#eba463] focus:outline-none'
+
   return (
-    <div className="min-h-screen bg-[#050507] text-zinc-100 relative overflow-x-hidden">
-      {/* Fondo ambiental sutil */}
-      <div className="fixed inset-0 pointer-events-none">
-        <div className="absolute -top-32 left-1/4 w-96 h-96 rounded-full bg-cyan-500/10 blur-[120px]" />
-        <div className="absolute bottom-0 right-1/4 w-96 h-96 rounded-full bg-purple-600/10 blur-[120px]" />
+    <div className="relative min-h-dvh overflow-x-clip bg-[#080707] text-[#f6efe8]">
+      {/* Manchas ambientales v3 */}
+      <div aria-hidden className="pointer-events-none fixed inset-0 overflow-hidden">
+        <div className="absolute -left-28 -top-24 size-[380px] rounded-full bg-[#eba463]/18 blur-[120px] [animation:bz-drift1_14s_ease-in-out_infinite_alternate]" />
+        <div className="absolute -bottom-24 -right-24 size-[360px] rounded-full bg-[#7c5cff]/16 blur-[120px] [animation:bz-drift2_16s_ease-in-out_infinite_alternate]" />
       </div>
 
-      <div className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-8">
-        {/* Top bar */}
-        <div className="flex items-center justify-between">
+      <div className="relative z-10 mx-auto max-w-4xl space-y-7 px-4 py-7 sm:px-6 sm:py-12">
+        {/* Barra superior */}
+        <header className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <span className="text-xl font-black tracking-wider text-white">BLITZR</span>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-cyan-500/20 text-cyan-400 border border-cyan-500/30">
-              MULTI-NEGOCIO
+            <span className="grid size-9 place-items-center rounded-[12px] border border-[#eba463]/35 bg-[#14110f]">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
+                <polygon points="12,2.5 22,20.5 2,20.5" fill="#eba463" />
+                <text
+                  x="12"
+                  y="18.2"
+                  textAnchor="middle"
+                  fill="#080707"
+                  fontSize="10"
+                  fontWeight="900"
+                  fontFamily="system-ui, sans-serif"
+                >
+                  B
+                </text>
+              </svg>
+            </span>
+            <span className="font-display text-xl font-extrabold tracking-[-0.04em] text-[#f6efe8]">
+              BLITZR
+            </span>
+            <span
+              className="bz-tint rounded-full px-2.5 py-0.5 text-xs font-bold"
+              style={{ '--c': '#eba463' } as CSSProperties}
+            >
+              Nuevo negocio
             </span>
           </div>
+
           {hasExistingBusiness && (
             <Link
               href="/dashboard"
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 hover:text-white px-3 py-1.5 rounded-full border border-white/10 bg-white/[0.03] transition-colors"
+              className="bz-press inline-flex min-h-11 items-center gap-2 rounded-full border border-white/12 bg-[#14110f] px-4 text-xs font-bold text-[#b3a89d] transition-colors hover:border-white/25 hover:text-[#f6efe8]"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <ArrowLeft className="size-4" aria-hidden />
               Volver al panel
             </Link>
           )}
-        </div>
+        </header>
 
         {/* Encabezado + indicador de pasos */}
-        <div className="space-y-4">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-400">
-            Hola, {userName}
-          </p>
-          <h1 className="text-3xl sm:text-4xl font-bold text-white tracking-tight">
+        <div className="space-y-3">
+          <p className="text-sm font-bold text-[#eba463]">Hola, {userName}</p>
+          <h1 className="line-clamp-2 break-words font-display text-[clamp(28px,8vw,42px)] font-extrabold leading-[1.04] tracking-[-0.035em] text-[#f6efe8]">
             {hasExistingBusiness ? 'Crea un nuevo negocio' : 'Configura tu negocio en 3 pasos'}
           </h1>
-          <p className="text-sm text-zinc-400 max-w-2xl">
-            BLITZR adapta los módulos, el catálogo y la vendedora IA al giro de tu empresa. Podrás cambiar todo en cualquier momento.
+          <p className="max-w-2xl text-sm leading-relaxed text-[#b3a89d] sm:text-base">
+            BLITZR adapta tu catálogo, tus herramientas y tu vendedora IA a lo que vendes. Podrás cambiar todo cuando quieras.
           </p>
 
-          <div className="flex items-center gap-2 pt-2">
+          <nav aria-label="Pasos de configuración" className="flex flex-wrap items-center gap-2 pt-2">
             {[
               { id: 1, label: '1. Giro' },
               { id: 2, label: '2. Datos' },
               { id: 3, label: '3. Módulos' },
-            ].map((s, idx) => (
-              <React.Fragment key={s.id}>
+            ].map((s) => {
+              const isActive = step === s.id
+              const isDone = step > s.id
+              return (
                 <button
+                  key={s.id}
                   type="button"
                   onClick={() => {
-                    if (s.id < step) setStep(s.id as 1 | 2 | 3)
+                    if (isDone) setStep(s.id as 1 | 2 | 3)
                   }}
                   disabled={s.id > step}
-                  className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all ${
-                    step === s.id
-                      ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/40'
-                      : step > s.id
-                        ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30 cursor-pointer'
-                        : 'bg-white/[0.03] text-zinc-500 border-white/10 cursor-not-allowed'
+                  className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-xs font-bold transition-all ${
+                    isActive
+                      ? 'border-[#eba463]/60 bg-[#eba463]/16 text-[#eba463]'
+                      : isDone
+                        ? 'cursor-pointer border-[#5eead4]/40 bg-[#0c2e2a] text-[#7ff0dc]'
+                        : 'cursor-not-allowed border-white/10 bg-[#14110f] text-[#b3a89d]/60'
                   }`}
                 >
-                  {step > s.id && <Check className="w-3.5 h-3.5" />}
+                  {isDone && <Check className="size-4" aria-hidden />}
                   {s.label}
                 </button>
-                {idx < 2 && <div className="h-[1px] w-6 bg-white/10" />}
-              </React.Fragment>
-            ))}
-          </div>
+              )
+            })}
+          </nav>
         </div>
 
         {/* PASO 1: GIRO */}
         {step === 1 && (
           <section className="space-y-6">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div className="bz-stagger grid grid-cols-1 gap-3.5 sm:grid-cols-2">
               {NICHES.map((niche) => {
                 const active = niche.key === selectedNicheKey
                 const kindMeta = KIND_LABELS[niche.kind]
@@ -200,28 +225,31 @@ export function OnboardingWizard({ userName, hasExistingBusiness }: OnboardingWi
                     key={niche.key}
                     type="button"
                     onClick={() => handleSelectNiche(niche)}
-                    className={`text-left p-4 rounded-2xl border transition-all cursor-pointer ${
+                    className={`bz-press flex cursor-pointer flex-col rounded-[28px] border p-5 text-left transition-all ${
                       active
-                        ? 'bg-cyan-500/10 border-cyan-400/50 shadow-[0_0_25px_rgba(34,211,238,0.12)]'
-                        : 'bg-white/[0.03] border-white/10 hover:bg-white/[0.06] hover:border-white/20'
+                        ? 'border-[#eba463] bg-[#1a1410] shadow-[0_18px_50px_-24px_rgba(235,164,99,0.55)]'
+                        : 'border-white/10 bg-[#14110f]/95 hover:border-white/25'
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <h2 className="text-sm font-semibold text-white">{niche.name}</h2>
+                    <div className="flex items-start justify-between gap-2.5">
+                      <h2 className="line-clamp-2 break-words font-display text-lg font-extrabold leading-snug text-[#f6efe8]">
+                        {niche.name}
+                      </h2>
                       <span
-                        className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border shrink-0 ${kindMeta.color}`}
+                        className="bz-tint shrink-0 rounded-full px-2.5 py-1 text-xs font-bold"
+                        style={{ '--c': kindMeta.color } as CSSProperties}
                       >
                         {kindMeta.label}
                       </span>
                     </div>
-                    <p className="mt-2 text-xs text-zinc-400 leading-relaxed line-clamp-2">
+                    <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[#b3a89d]">
                       {niche.defaultTone}
                     </p>
-                    <div className="mt-3 flex flex-wrap gap-1.5">
+                    <div className="mt-3.5 flex flex-wrap gap-1.5">
                       {niche.modules.map((m) => (
                         <span
                           key={m}
-                          className="text-[10px] px-2 py-0.5 rounded-md bg-black/40 border border-white/10 text-zinc-300"
+                          className="rounded-full border border-[#2a2522] bg-[#1d1916] px-2.5 py-0.5 text-xs font-medium text-[#b3a89d]"
                         >
                           {MODULES[m].name}
                         </span>
@@ -236,10 +264,10 @@ export function OnboardingWizard({ userName, hasExistingBusiness }: OnboardingWi
               <button
                 type="button"
                 onClick={goToStep2}
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white text-sm font-semibold shadow-lg shadow-cyan-500/20 transition-all cursor-pointer"
+                className="bz-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#f6efe8] px-7 text-base font-extrabold text-[#080707] transition-colors hover:bg-white sm:w-auto"
               >
-                Continuar con {selectedNiche.name.split(' ')[0]}
-                <ArrowRight className="w-4 h-4" />
+                <span>Continuar con {selectedNiche.name.split(' ')[0]}</span>
+                <ArrowRight className="size-5 shrink-0" aria-hidden />
               </button>
             </div>
           </section>
@@ -247,76 +275,101 @@ export function OnboardingWizard({ userName, hasExistingBusiness }: OnboardingWi
 
         {/* PASO 2: DATOS DEL NEGOCIO */}
         {step === 2 && (
-          <section className="rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-xl p-6 sm:p-8 space-y-6">
-            <div className="flex items-center gap-3 pb-4 border-b border-white/10">
-              <div className="w-10 h-10 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
-                <Building2 className="w-5 h-5" />
+          <section className="bz-enter space-y-6 rounded-[28px] border border-white/10 bg-[#14110f]/95 p-5 sm:p-8">
+            <div className="flex items-center gap-3.5 border-b border-white/10 pb-4">
+              <div className="grid size-12 shrink-0 place-items-center rounded-[16px] border border-[#eba463]/35 bg-[#eba463]/14 text-[#eba463]">
+                <Building2 className="size-6" aria-hidden />
               </div>
-              <div>
-                <h2 className="text-lg font-semibold text-white">Datos de tu negocio</h2>
-                <p className="text-xs text-zinc-400">
-                  Plantilla seleccionada: <span className="text-cyan-300 font-medium">{selectedNiche.name}</span>
+              <div className="min-w-0">
+                <h2 className="font-display text-xl font-extrabold text-[#f6efe8]">
+                  Datos de tu negocio
+                </h2>
+                <p className="text-xs text-[#b3a89d]">
+                  Plantilla elegida:{' '}
+                  <span className="font-bold text-[#eba463]">{selectedNiche.name}</span>
                 </p>
               </div>
             </div>
 
             <div className="space-y-5">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">
+                <label
+                  htmlFor="ob-name"
+                  className="mb-2 block text-xs font-bold uppercase tracking-[0.08em] text-[#b3a89d]"
+                >
                   Nombre del negocio *
                 </label>
                 <input
+                  id="ob-name"
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Ej. Clínica Dental Sonrisa, Refacciones del Norte..."
+                  placeholder="Ej. Remate de Libros, Clínica Dental Sonrisa..."
                   maxLength={80}
-                  className="w-full rounded-xl bg-black/40 border border-white/15 px-4 py-3 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-cyan-400/60"
+                  className={fieldClass}
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">
+                <label
+                  htmlFor="ob-desc"
+                  className="mb-2 block text-xs font-bold uppercase tracking-[0.08em] text-[#b3a89d]"
+                >
                   ¿Qué vendes o qué problema resuelves? (Opcional)
                 </label>
                 <textarea
+                  id="ob-desc"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   rows={3}
                   maxLength={2000}
-                  placeholder="Esta descripción ayuda a la Vendedora IA y al generador de marketing a hablar exactamente como tu negocio."
-                  className="w-full rounded-xl bg-black/40 border border-white/15 px-4 py-3 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-cyan-400/60 resize-none"
+                  placeholder="Esta descripción ayuda a tu vendedora IA a responder con tus palabras."
+                  className={`${fieldClass} resize-none`}
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">
+                  <label
+                    htmlFor="ob-wa"
+                    className="mb-2 block text-xs font-bold uppercase tracking-[0.08em] text-[#b3a89d]"
+                  >
                     WhatsApp comercial (Opcional)
                   </label>
                   <div className="relative">
-                    <MessageSquare className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <MessageSquare
+                      className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[#b3a89d]"
+                      aria-hidden
+                    />
                     <input
+                      id="ob-wa"
                       type="tel"
                       value={whatsappNumber}
                       onChange={(e) => setWhatsappNumber(e.target.value)}
                       placeholder="52 1 55 1234 5678"
-                      className="w-full rounded-xl bg-black/40 border border-white/15 pl-10 pr-4 py-3 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-cyan-400/60"
+                      className={`${fieldClass} pl-10`}
                     />
                   </div>
-                  <p className="mt-1.5 text-[11px] text-zinc-500">
-                    Incluye código de país (sin + ni espacios obligatorios). Podrás vincular el QR después.
+                  <p className="mt-1.5 text-xs text-[#b3a89d]">
+                    Incluye código de país. Podrás vincular el QR después.
                   </p>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">
+                  <label
+                    htmlFor="ob-areas"
+                    className="mb-2 block text-xs font-bold uppercase tracking-[0.08em] text-[#b3a89d]"
+                  >
                     Zonas que atiendes (Opcional)
                   </label>
                   <div className="flex gap-2">
                     <div className="relative flex-1">
-                      <MapPin className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <MapPin
+                        className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[#b3a89d]"
+                        aria-hidden
+                      />
                       <input
+                        id="ob-areas"
                         type="text"
                         value={areaDraft}
                         onChange={(e) => setAreaDraft(e.target.value)}
@@ -327,33 +380,34 @@ export function OnboardingWizard({ userName, hasExistingBusiness }: OnboardingWi
                           }
                         }}
                         placeholder="CDMX, Puebla, Todo México..."
-                        className="w-full rounded-xl bg-black/40 border border-white/15 pl-10 pr-3 py-3 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-cyan-400/60"
+                        className={`${fieldClass} pl-10 pr-3`}
                       />
                     </div>
                     <button
                       type="button"
                       onClick={addArea}
-                      className="px-3.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-white transition-colors cursor-pointer"
+                      className="bz-press inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-[18px] border border-[#2a2522] bg-[#1d1916] text-[#f6efe8] transition-colors hover:border-[#eba463]"
                       aria-label="Agregar zona"
                     >
-                      <Plus className="w-4 h-4" />
+                      <Plus className="size-5" aria-hidden />
                     </button>
                   </div>
+
                   {serviceAreas.length > 0 && (
-                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                    <div className="mt-3 flex flex-wrap gap-2">
                       {serviceAreas.map((area) => (
                         <span
                           key={area}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs bg-cyan-500/10 text-cyan-300 border border-cyan-500/25"
+                          className="inline-flex items-center gap-1.5 rounded-full border border-[#eba463]/35 bg-[#eba463]/14 px-3 py-1 text-xs font-bold text-[#eba463]"
                         >
                           {area}
                           <button
                             type="button"
                             onClick={() => removeArea(area)}
-                            className="hover:text-white cursor-pointer"
+                            className="inline-flex size-5 cursor-pointer items-center justify-center rounded-full hover:bg-black/20"
                             aria-label={`Quitar ${area}`}
                           >
-                            <X className="w-3 h-3" />
+                            <X className="size-3.5" aria-hidden />
                           </button>
                         </span>
                       ))}
@@ -363,22 +417,22 @@ export function OnboardingWizard({ userName, hasExistingBusiness }: OnboardingWi
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-4 border-t border-white/10">
+            <div className="flex flex-col-reverse gap-3 border-t border-white/10 pt-5 sm:flex-row sm:items-center sm:justify-between">
               <button
                 type="button"
                 onClick={() => setStep(1)}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-white/15 text-sm text-zinc-300 hover:bg-white/5 transition-colors cursor-pointer"
+                className="bz-press inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full border border-white/15 px-5 text-sm font-bold text-[#f6efe8] transition-colors hover:border-white/30"
               >
-                <ArrowLeft className="w-4 h-4" />
+                <ArrowLeft className="size-4" aria-hidden />
                 Cambiar giro
               </button>
               <button
                 type="button"
                 onClick={goToStep3}
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white text-sm font-semibold shadow-lg shadow-cyan-500/20 transition-all cursor-pointer"
+                className="bz-press inline-flex min-h-[52px] cursor-pointer items-center justify-center gap-2 rounded-full bg-[#f6efe8] px-7 text-base font-extrabold text-[#080707] transition-colors hover:bg-white"
               >
                 Elegir módulos
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="size-5" aria-hidden />
               </button>
             </div>
           </section>
@@ -386,25 +440,28 @@ export function OnboardingWizard({ userName, hasExistingBusiness }: OnboardingWi
 
         {/* PASO 3: MÓDULOS */}
         {step === 3 && (
-          <section className="rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-xl p-6 sm:p-8 space-y-6">
-            <div className="flex items-center justify-between gap-4 pb-4 border-b border-white/10">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-purple-500/15 border border-purple-500/30 flex items-center justify-center text-purple-300">
-                  <Sparkles className="w-5 h-5" />
+          <section className="bz-enter space-y-6 rounded-[28px] border border-white/10 bg-[#14110f]/95 p-5 sm:p-8">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-4">
+              <div className="flex items-center gap-3.5">
+                <div className="grid size-12 shrink-0 place-items-center rounded-[16px] border border-[#b9a4ff]/35 bg-[#1f1838] text-[#cbbcff]">
+                  <Sparkles className="size-6" aria-hidden />
                 </div>
-                <div>
-                  <h2 className="text-lg font-semibold text-white">Activa tus módulos</h2>
-                  <p className="text-xs text-zinc-400">
-                    Preseleccionamos los recomendados para <span className="text-white">{selectedNiche.name}</span>. Activa o apaga los que prefieras.
+                <div className="min-w-0">
+                  <h2 className="font-display text-xl font-extrabold text-[#f6efe8]">
+                    Activa tus módulos
+                  </h2>
+                  <p className="text-xs text-[#b3a89d]">
+                    Preseleccionamos los recomendados para{' '}
+                    <span className="font-bold text-[#f6efe8]">{selectedNiche.name}</span>.
                   </p>
                 </div>
               </div>
-              <span className="text-xs font-semibold px-3 py-1 rounded-full bg-white/5 border border-white/10 text-zinc-300 shrink-0">
+              <span className="rounded-full border border-white/12 bg-[#1d1916] px-3.5 py-1.5 text-xs font-bold text-[#f6efe8]">
                 {selectedModules.length} activos
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {MODULE_KEYS.map((key) => {
                 const mod = MODULES[key]
                 const enabled = selectedModules.includes(key)
@@ -414,69 +471,76 @@ export function OnboardingWizard({ userName, hasExistingBusiness }: OnboardingWi
                     key={key}
                     type="button"
                     onClick={() => toggleModule(key)}
-                    className={`text-left p-4 rounded-xl border transition-all cursor-pointer ${
+                    className={`bz-press flex cursor-pointer items-start justify-between gap-3 rounded-[22px] border p-4 text-left transition-all ${
                       enabled
-                        ? 'bg-emerald-500/10 border-emerald-500/40'
-                        : 'bg-black/30 border-white/10 hover:border-white/20 opacity-75 hover:opacity-100'
+                        ? 'border-[#5eead4]/55 bg-[#0c2e2a]/55'
+                        : 'border-[#2a2522] bg-[#1d1916]/75 opacity-80 hover:border-white/25 hover:opacity-100'
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-sm font-semibold text-white">{mod.name}</span>
-                          {recommended && (
-                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/25">
-                              Recomendado
-                            </span>
-                          )}
-                          {mod.needsWhatsapp && (
-                            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
-                              WhatsApp
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-xs text-zinc-400 leading-relaxed">{mod.description}</p>
+                    <div className="min-w-0 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-display text-base font-extrabold text-[#f6efe8]">
+                          {mod.name}
+                        </span>
+                        {recommended && (
+                          <span
+                            className="bz-tint rounded-full px-2 py-0.5 text-xs font-bold"
+                            style={{ '--c': '#eba463' } as CSSProperties}
+                          >
+                            Recomendado
+                          </span>
+                        )}
+                        {mod.needsWhatsapp && (
+                          <span
+                            className="bz-tint rounded-full px-2 py-0.5 text-xs font-bold"
+                            style={{ '--c': '#5eead4' } as CSSProperties}
+                          >
+                            WhatsApp
+                          </span>
+                        )}
                       </div>
-                      <div
-                        className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 mt-0.5 ${
-                          enabled
-                            ? 'bg-emerald-500 border-emerald-400 text-black'
-                            : 'border-white/25 bg-transparent'
-                        }`}
-                      >
-                        {enabled && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                      </div>
+                      <p className="text-xs leading-relaxed text-[#b3a89d]">{mod.description}</p>
                     </div>
+                    <span
+                      aria-hidden
+                      className={`mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border transition-colors ${
+                        enabled
+                          ? 'border-[#5eead4] bg-[#5eead4] text-[#080707]'
+                          : 'border-white/25 bg-transparent'
+                      }`}
+                    >
+                      {enabled && <Check className="size-3.5 stroke-[3]" />}
+                    </span>
                   </button>
                 )
               })}
             </div>
 
-            <div className="flex items-center justify-between pt-4 border-t border-white/10">
+            <div className="flex flex-col-reverse gap-3 border-t border-white/10 pt-5 sm:flex-row sm:items-center sm:justify-between">
               <button
                 type="button"
                 onClick={() => setStep(2)}
                 disabled={isPending}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-white/15 text-sm text-zinc-300 hover:bg-white/5 transition-colors cursor-pointer disabled:opacity-50"
+                className="bz-press inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full border border-white/15 px-5 text-sm font-bold text-[#f6efe8] transition-colors hover:border-white/30 disabled:opacity-50"
               >
-                <ArrowLeft className="w-4 h-4" />
+                <ArrowLeft className="size-4" aria-hidden />
                 Atrás
               </button>
               <button
                 type="button"
                 onClick={handleSubmit}
                 disabled={isPending}
-                className="inline-flex items-center gap-2 px-7 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-black text-sm font-bold shadow-lg shadow-emerald-500/20 transition-all cursor-pointer disabled:opacity-60"
+                className="bz-press inline-flex min-h-[52px] cursor-pointer items-center justify-center gap-2 rounded-full bg-[#eba463] px-7 text-base font-extrabold text-[#080707] shadow-[0_14px_38px_-14px_rgba(235,164,99,0.65)] transition-colors hover:bg-[#f5b77a] disabled:cursor-not-allowed disabled:opacity-65"
               >
                 {isPending ? (
                   <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Creando negocio...
+                    <Loader2 className="size-5 animate-spin" aria-hidden />
+                    <span>Creando negocio...</span>
                   </>
                 ) : (
                   <>
-                    <Sparkles className="w-4 h-4" />
-                    Crear {name.trim() || 'negocio'} y entrar
+                    <Sparkles className="size-5 shrink-0" aria-hidden />
+                    <span className="line-clamp-1">Crear {name.trim() || 'negocio'} y entrar</span>
                   </>
                 )}
               </button>

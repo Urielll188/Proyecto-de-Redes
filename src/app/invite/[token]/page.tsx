@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import { prisma } from '@/lib/prisma'
 import { createClient } from '@/utils/supabase/server'
 import { ROLE_LABELS } from '@/lib/business/permissions'
@@ -5,6 +6,11 @@ import { findInviteByRawToken, isInviteExpired } from '@/lib/team/invites'
 import { AcceptInviteClient } from '@/components/dashboard/team/AcceptInviteClient'
 
 export const dynamic = 'force-dynamic'
+
+export const metadata: Metadata = {
+  title: 'Invitación al equipo',
+  robots: { index: false, follow: false },
+}
 
 interface InvitePageProps {
   params: Promise<{ token: string }>

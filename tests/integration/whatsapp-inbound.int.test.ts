@@ -101,6 +101,24 @@ describe.skipIf(!db)('mensajes entrantes (integración)', () => {
     expect((await db!.business.findUniqueOrThrow({ where: { id: businessId } })).creditsBalance).toBe(5)
   })
 
+  it('la vendedora de WhatsApp recibe los datos del producto y la ficha del negocio', async () => {
+    await db!.business.update({ where: { id: businessId }, data: { creditsBalance: 5 } })
+    await db!.offering.updateMany({ where: { businessId }, data: { details: { facts: ['Incluye cambio de bujías'] } } })
+    const promptsBefore = prompts.length
+    await handleInboundMessage(deps(), businessId, msg('¿qué incluye?', '5215577770000'))
+    expect(prompts.length).toBe(promptsBefore + 1)
+    expect(prompts.at(-1)).toContain('Incluye cambio de bujías')
+  })
+
+  it('a un contacto con la etiqueta personal la IA nunca le contesta', async () => {
+    await db!.business.update({ where: { id: businessId }, data: { creditsBalance: 5 } })
+    await db!.contact.create({ data: { businessId, phone: '5215599990000', tags: ['personal'] } })
+    const before = sent.length
+    expect(await handleInboundMessage(deps(), businessId, msg('hola, ¿cómo estás?', '5215599990000'))).toBe('guardado_sin_ia')
+    expect(sent.length).toBe(before)
+    expect((await db!.business.findUniqueOrThrow({ where: { id: businessId } })).creditsBalance).toBe(5)
+  })
+
   it('BAJA marca al contacto, cancela seguimientos y confirma una sola vez', async () => {
     const c = await db!.contact.findFirstOrThrow({ where: { businessId, phone: '5215512345678' } })
     await db!.followUp.create({ data: { businessId, contactId: c.id, ruleKey: 'visto_24h', dueAt: new Date(Date.now() + 86_400_000) } })

@@ -84,7 +84,7 @@ export async function POST(req: NextRequest) {
 
   const stripe = new Stripe(stripeKey)
   const origin = resolveOrigin(req)
-  const currency = (process.env.STRIPE_CURRENCY || 'usd').toLowerCase()
+  const currency = (process.env.STRIPE_CURRENCY || 'mxn').toLowerCase()
 
   try {
     let customerId = account.stripeCustomerId
@@ -103,7 +103,7 @@ export async function POST(req: NextRequest) {
 
     if (parsed.data.kind === 'subscription') {
       const plan = getSubscriptionPlan(parsed.data.planId)
-      if (!plan || plan.monthlyPriceUsd <= 0) {
+      if (!plan || plan.monthlyPriceMxn <= 0) {
         return NextResponse.json({ error: 'Plan no disponible' }, { status: 400 })
       }
 
@@ -116,7 +116,7 @@ export async function POST(req: NextRequest) {
         : {
             price_data: {
               currency,
-              unit_amount: plan.monthlyPriceUsd * 100,
+              unit_amount: plan.monthlyPriceMxn * 100,
               recurring: { interval: 'month' },
               product_data: {
                 name: `BLITZR IA — ${plan.name}`,
@@ -163,7 +163,7 @@ export async function POST(req: NextRequest) {
       : {
           price_data: {
             currency,
-            unit_amount: pack.priceUsd * 100,
+            unit_amount: pack.priceMxn * 100,
             product_data: {
               name: `BLITZR IA — ${pack.name} (${pack.credits} créditos)`,
               description: pack.description,

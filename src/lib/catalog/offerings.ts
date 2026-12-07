@@ -1,5 +1,10 @@
-import type { Offering, OfferingType, PrismaClient } from '@prisma/client'
+import { Prisma, type Offering, type OfferingType, type PrismaClient } from '@prisma/client'
 import { z } from 'zod'
+import {
+  offeringDetailsSchema,
+  parseOfferingDetails,
+  type OfferingDetails,
+} from './offering-details'
 
 const priceSchema = z
   .union([z.number(), z.string()])
@@ -41,6 +46,7 @@ export const createOfferingInput = z.object({
   compareAtPrice: optionalPriceSchema.optional(),
   durationMinutes: optionalDurationSchema.optional(),
   imageUrls: z.array(imageUrlSchema).max(10).optional().default([]),
+  details: offeringDetailsSchema.optional().nullable(),
   isActive: z.boolean().optional().default(true),
 })
 
@@ -54,6 +60,7 @@ export const updateOfferingInput = z.object({
   compareAtPrice: optionalPriceSchema.optional(),
   durationMinutes: optionalDurationSchema.optional(),
   imageUrls: z.array(imageUrlSchema).max(10).optional(),
+  details: offeringDetailsSchema.optional().nullable(),
   isActive: z.boolean().optional(),
 })
 
@@ -68,6 +75,7 @@ export interface SerializedOffering {
   compareAtPrice: number | null
   durationMinutes: number | null
   imageUrls: string[]
+  details: OfferingDetails | null
   isActive: boolean
   createdAt: string
   updatedAt: string
@@ -83,6 +91,7 @@ export function serializeOffering(o: Offering): SerializedOffering {
     compareAtPrice: o.compareAtPrice !== null ? Number(o.compareAtPrice) : null,
     durationMinutes: o.durationMinutes,
     imageUrls: o.imageUrls,
+    details: parseOfferingDetails(o.details),
     isActive: o.isActive,
     createdAt: o.createdAt.toISOString(),
     updatedAt: o.updatedAt.toISOString(),
@@ -108,6 +117,9 @@ export async function createOffering(db: PrismaClient, businessId: string, raw: 
       compareAtPrice: input.compareAtPrice ?? null,
       durationMinutes: input.type === 'SERVICE' ? (input.durationMinutes ?? null) : null,
       imageUrls: input.imageUrls,
+      ...(input.details !== undefined
+        ? { details: input.details === null ? Prisma.JsonNull : (input.details as Prisma.InputJsonValue) }
+        : {}),
       isActive: input.isActive,
     },
   })
@@ -142,6 +154,9 @@ export async function updateOffering(
           ? { durationMinutes: null }
           : {}),
       ...(input.imageUrls !== undefined ? { imageUrls: input.imageUrls } : {}),
+      ...(input.details !== undefined
+        ? { details: input.details === null ? Prisma.JsonNull : (input.details as Prisma.InputJsonValue) }
+        : {}),
       ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
     },
   })

@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { Lock } from 'lucide-react'
@@ -33,19 +34,24 @@ export default async function BillingPage({ searchParams }: BillingPageProps) {
 
   if (!can(ctx.role, 'billing.manage')) {
     return (
-      <div className="mx-auto max-w-xl rounded-2xl border border-white/10 bg-white/[0.03] p-8 text-center space-y-4">
-        <div className="w-12 h-12 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 flex items-center justify-center mx-auto">
-          <Lock className="w-5 h-5" />
+      <div className="mx-auto max-w-xl space-y-4 rounded-[28px] border border-line bg-surface/90 p-8 text-center">
+        <div
+          className="bz-tint mx-auto grid size-12 place-items-center rounded-[16px]"
+          style={{ '--c': '#ffd36b' } as CSSProperties}
+        >
+          <Lock className="size-5" aria-hidden />
         </div>
-        <h1 className="text-xl font-bold text-white">Solo el dueño administra la facturación</h1>
-        <p className="text-sm text-zinc-400">
-          Tu rol actual en <span className="text-zinc-200 font-medium">{ctx.business.name}</span> es{' '}
-          <span className="text-zinc-200 font-medium">{ROLE_LABELS[ctx.role]}</span>. Pide al dueño
+        <h1 className="font-display text-2xl font-extrabold text-foreground">
+          Solo el dueño administra la facturación
+        </h1>
+        <p className="text-sm text-muted">
+          Tu rol actual en <span className="font-semibold text-foreground">{ctx.business.name}</span> es{' '}
+          <span className="font-semibold text-foreground">{ROLE_LABELS[ctx.role]}</span>. Pide al dueño
           del negocio que gestione el plan, los métodos de pago o las recargas de créditos.
         </p>
         <Link
           href="/dashboard"
-          className="inline-flex items-center px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-sm font-medium text-white transition-colors"
+          className="bz-press inline-flex min-h-11 items-center rounded-full border border-line bg-raised px-5 text-sm font-bold text-foreground"
         >
           Volver al inicio
         </Link>

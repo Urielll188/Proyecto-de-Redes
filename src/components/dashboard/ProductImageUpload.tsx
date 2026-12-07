@@ -1,9 +1,8 @@
 'use client'
 
 import React, { useState, useEffect } from 'react'
-import imageCompression from 'browser-image-compression'
-import { createClient } from '@/utils/supabase/client'
 import { uploadVideoToVault } from '@/lib/storage/upload-service'
+import { uploadProductImageFile } from '@/lib/catalog/client-image-resize'
 import { toast } from 'sonner'
 
 export const MAX_FILE_SIZE_BYTES = 40 * 1024 * 1024 // 40 MB
@@ -15,13 +14,12 @@ export interface ProductImageUploadProps {
   onUploadingChange?: (isUploading: boolean) => void
 }
 
-export function ProductImageUpload({ userId, onImageUploaded, onUploadingChange }: ProductImageUploadProps) {
+export function ProductImageUpload({ onImageUploaded, onUploadingChange }: ProductImageUploadProps) {
   const [uploading, setUploading] = useState(false)
   const [uploadProgress, setUploadProgress] = useState<string | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
   const [isVideo, setIsVideo] = useState(false)
   const [fileName, setFileName] = useState<string | null>(null)
-  const supabase = createClient()
 
   // Limpieza de memoria al desmontar
   useEffect(() => {
@@ -74,47 +72,19 @@ export function ProductImageUpload({ userId, onImageUploaded, onUploadingChange 
         toast.success('¡Video subido a la bóveda con éxito!', { id: toastId })
         onImageUploaded(vaultRes.publicUrl, 'video', vaultRes.path)
       } else {
-        // 3B. Flujo de Imagen: Compresión en cliente + subida a 'product-images'
+        // 3B. Flujo de Imagen: reducción a 1600 px en navegador y subida vía /api/uploads/product-image
         setUploadProgress('Optimizando imagen...')
         const toastId = toast.loading('Optimizando y subiendo imagen...')
 
-        let fileToUpload: File = file
-        if (file.size > 1024 * 1024) {
-          try {
-            const options = {
-              maxSizeMB: 1,
-              maxWidthOrHeight: 1200,
-              useWebWorker: true,
-            }
-            fileToUpload = await imageCompression(file, options)
-          } catch (compressionErr) {
-            console.warn('Compresión omitida, subiendo original:', compressionErr)
-            fileToUpload = file
-          }
-        }
+        const uploaded = await uploadProductImageFile(file)
 
-        const cleanFileName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_')
-        const filePath = `${userId}/${Date.now()}_${cleanFileName}`
-
-        const { data, error } = await supabase.storage
-          .from('product-images')
-          .upload(filePath, fileToUpload, {
-            cacheControl: '3600',
-            upsert: false,
-          })
-
-        if (error) throw error
-
-        const {
-          data: { publicUrl },
-        } = supabase.storage.from('product-images').getPublicUrl(data.path)
-
-        toast.success('¡Imagen optimizada y lista!', { id: toastId })
-        onImageUploaded(publicUrl, 'image', data.path)
+        toast.success('Imagen lista.', { id: toastId })
+        onImageUploaded(uploaded.url, 'image', uploaded.path)
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Error al procesar el archivo:', err)
-      toast.error('Error al subir: ' + (err.message || 'Intenta de nuevo'))
+      const message = err instanceof Error ? err.message : 'Intenta de nuevo'
+      toast.error('Error al subir: ' + message)
       setPreview(null)
       setIsVideo(false)
       setFileName(null)
@@ -153,6 +123,7 @@ export function ProductImageUpload({ userId, onImageUploaded, onUploadingChange 
                   className="h-full w-full object-cover"
                 />
               ) : (
+                // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={preview}
                   alt="Previsualización del producto"

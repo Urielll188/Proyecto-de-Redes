@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, type CSSProperties } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import type { MemberRole } from '@prisma/client'
@@ -54,12 +54,14 @@ interface TeamClientProps {
 
 const ALL_ROLES: MemberRole[] = ['OWNER', 'ADMIN', 'SELLER', 'OPERATOR']
 
-const ROLE_BADGE_CLASS: Record<MemberRole, string> = {
-  OWNER: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
-  ADMIN: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
-  SELLER: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
-  OPERATOR: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
+const ROLE_COLORS: Record<MemberRole, string> = {
+  OWNER: '#ffd36b',
+  ADMIN: '#eba463',
+  SELLER: '#5eead4',
+  OPERATOR: '#b9a4ff',
 }
+
+const AVATAR_COLORS = ['#eba463', '#b9a4ff', '#5eead4', '#ff5fa2', '#ffd36b']
 
 export function TeamClient({
   businessName,
@@ -203,47 +205,56 @@ export function TeamClient({
   }
 
   return (
-    <div className="space-y-8 pb-10">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-400">
-          Equipo y permisos
-        </p>
-        <h1 className="text-2xl sm:text-3xl font-bold text-white mt-1">
+    <div className="mx-auto max-w-5xl space-y-6">
+      <header className="space-y-1">
+        <p className="text-sm text-muted">Equipo y permisos</p>
+        <h1 className="line-clamp-2 font-display text-[clamp(26px,8vw,38px)] font-extrabold leading-tight tracking-[-0.035em] text-foreground">
           Equipo de {businessName}
         </h1>
-        <p className="text-sm text-zinc-400 mt-1">
+        <p className="max-w-2xl text-sm text-muted">
           Invita vendedores, operadores o administradores. Cada persona accede solo a los módulos que le corresponden.
         </p>
-      </div>
+      </header>
 
       {/* Formulario para invitar */}
       {canManage && (
-        <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-6 space-y-4">
-          <div className="flex items-center gap-2.5">
-            <UserPlus className="w-5 h-5 text-cyan-400" />
-            <h2 className="text-base font-semibold text-white">Invitar a alguien al equipo</h2>
+        <section className="space-y-4 rounded-[28px] border border-line bg-surface/90 p-[18px] sm:p-6">
+          <div className="flex items-center gap-3">
+            <span
+              className="bz-tint grid size-11 shrink-0 place-items-center rounded-[16px]"
+              style={{ '--c': '#eba463' } as CSSProperties}
+            >
+              <UserPlus className="size-5" aria-hidden />
+            </span>
+            <h2 className="font-display text-xl font-extrabold text-foreground">
+              Invitar a alguien al equipo
+            </h2>
           </div>
 
-          <form onSubmit={handleCreateInvite} className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-            <div className="sm:col-span-6 relative">
-              <Mail className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <form onSubmit={handleCreateInvite} className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+            <div className="relative sm:col-span-6">
+              <Mail
+                className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted"
+                aria-hidden
+              />
               <input
                 type="email"
                 required
                 value={inviteEmail}
                 onChange={(e) => setInviteEmail(e.target.value)}
                 placeholder="correo@ejemplo.com"
-                className="w-full rounded-xl bg-black/40 border border-white/15 pl-10 pr-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-cyan-400/60"
+                className="min-h-12 w-full rounded-full border border-line bg-raised pl-11 pr-4 text-sm text-foreground placeholder:text-muted focus:border-accent focus:outline-none"
               />
             </div>
             <div className="sm:col-span-3">
               <select
                 value={inviteRole}
                 onChange={(e) => setInviteRole(e.target.value as MemberRole)}
-                className="w-full rounded-xl bg-black/60 border border-white/15 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400/60"
+                aria-label="Rol de la invitación"
+                className="min-h-12 w-full rounded-full border border-line bg-raised px-4 text-sm font-bold text-foreground focus:border-accent focus:outline-none"
               >
                 {assignableRoles.map((role) => (
-                  <option key={role} value={role} className="bg-zinc-900">
+                  <option key={role} value={role}>
                     {ROLE_LABELS[role]}
                   </option>
                 ))}
@@ -253,12 +264,12 @@ export function TeamClient({
               <button
                 type="submit"
                 disabled={creatingInvite}
-                className="w-full h-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
+                className="bz-press inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-foreground px-5 text-sm font-extrabold text-background disabled:opacity-45"
               >
                 {creatingInvite ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <Loader2 className="size-4 animate-spin" aria-hidden />
                 ) : (
-                  <Link2 className="w-4 h-4" />
+                  <Link2 className="size-4" aria-hidden />
                 )}
                 Generar enlace
               </button>
@@ -266,23 +277,26 @@ export function TeamClient({
           </form>
 
           {lastCreatedLink && (
-            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 space-y-2">
-              <p className="text-xs font-semibold text-emerald-300">
+            <div
+              className="bz-tint space-y-2.5 rounded-[22px] p-4"
+              style={{ '--c': '#5eead4' } as CSSProperties}
+            >
+              <p className="text-xs font-bold">
                 Enlace de un solo uso para {lastCreatedLink.email} (guárdalo ahora, solo guardamos su hash seguro):
               </p>
-              <div className="flex flex-col sm:flex-row gap-2">
+              <div className="flex flex-col gap-2 sm:flex-row">
                 <input
                   readOnly
                   value={lastCreatedLink.url}
                   onFocus={(e) => e.currentTarget.select()}
-                  className="flex-1 rounded-lg bg-black/50 border border-emerald-500/30 px-3 py-2 text-xs text-zinc-200 font-mono"
+                  className="min-h-11 flex-1 rounded-full border border-line bg-surface px-4 font-mono text-xs text-foreground"
                 />
                 <button
                   type="button"
-                  onClick={copyInviteUrl}
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-bold cursor-pointer shrink-0"
+                  onClick={() => void copyInviteUrl()}
+                  className="bz-press inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-foreground px-5 text-xs font-extrabold text-background"
                 >
-                  {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedLink ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
                   {copiedLink ? 'Copiado' : 'Copiar enlace'}
                 </button>
               </div>
@@ -292,68 +306,76 @@ export function TeamClient({
       )}
 
       {/* Miembros activos */}
-      <section className="rounded-2xl border border-white/10 bg-white/[0.03] overflow-hidden">
-        <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between">
+      <section className="overflow-hidden rounded-[28px] border border-line bg-surface/90">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-4 sm:px-6">
           <div className="flex items-center gap-2.5">
-            <Users className="w-5 h-5 text-cyan-400" />
-            <h2 className="text-base font-semibold text-white">
+            <Users className="size-5 text-accent" aria-hidden />
+            <h2 className="font-display text-xl font-extrabold text-foreground">
               Miembros activos ({members.length})
             </h2>
           </div>
-          <span className="text-xs text-zinc-400 flex items-center gap-1.5">
-            <Shield className="w-3.5 h-3.5 text-zinc-500" />
-            Tu rol: <strong className="text-zinc-200">{ROLE_LABELS[currentRole]}</strong>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-raised px-3 py-1 text-xs font-semibold text-muted">
+            <Shield className="size-3.5 text-accent" aria-hidden />
+            Tu rol: <strong className="text-foreground">{ROLE_LABELS[currentRole]}</strong>
           </span>
         </div>
 
-        <div className="divide-y divide-white/10">
-          {members.map((member) => {
+        <div className="divide-y divide-line">
+          {members.map((member, idx) => {
             const isSelf = member.userId === currentUserId
             const isLastOwner = member.role === 'OWNER' && ownerCount <= 1
             const canEditTarget = canManage && canAssignRole(currentRole, member.role)
             const initial = (member.user.name || member.user.email).charAt(0).toUpperCase()
+            const avatarColor = AVATAR_COLORS[idx % AVATAR_COLORS.length]
 
             return (
               <div
                 key={member.id}
-                className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                className="flex flex-col justify-between gap-4 px-5 py-4 sm:flex-row sm:items-center sm:px-6"
               >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-full bg-white/10 border border-white/15 flex items-center justify-center font-bold text-sm text-cyan-300 shrink-0">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span
+                    className="bz-tint grid size-11 shrink-0 place-items-center rounded-[16px] font-display text-sm font-extrabold"
+                    style={{ '--c': avatarColor } as CSSProperties}
+                    aria-hidden
+                  >
                     {initial}
-                  </div>
+                  </span>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <p className="text-sm font-semibold text-white truncate">
+                      <p className="line-clamp-2 font-display text-sm font-extrabold text-foreground">
                         {member.user.name || member.user.email.split('@')[0]}
                       </p>
                       {isSelf && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-zinc-300">
+                        <span className="rounded-full border border-line bg-raised px-2.5 py-0.5 text-xs font-bold text-muted">
                           Tú
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-zinc-400 truncate">{member.user.email}</p>
+                    <p className="truncate text-xs text-muted">{member.user.email}</p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2.5">
                   {canEditTarget && !isLastOwner ? (
                     <select
                       value={member.role}
                       disabled={busyId === member.id}
-                      onChange={(e) => handleChangeRole(member, e.target.value as MemberRole)}
-                      className="rounded-lg bg-black/60 border border-white/15 px-2.5 py-1.5 text-xs text-zinc-200 focus:outline-none focus:border-cyan-400/60"
+                      onChange={(e) => void handleChangeRole(member, e.target.value as MemberRole)}
+                      aria-label={`Rol de ${member.user.name || member.user.email}`}
+                      className="bz-tint min-h-11 cursor-pointer rounded-full px-4 text-xs font-bold focus:outline-none"
+                      style={{ '--c': ROLE_COLORS[member.role] } as CSSProperties}
                     >
                       {assignableRoles.map((r) => (
-                        <option key={r} value={r} className="bg-zinc-900">
+                        <option key={r} value={r} className="bg-surface text-foreground">
                           {ROLE_LABELS[r]}
                         </option>
                       ))}
                     </select>
                   ) : (
                     <span
-                      className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${ROLE_BADGE_CLASS[member.role]}`}
+                      className="bz-tint rounded-full px-3.5 py-1.5 text-xs font-bold"
+                      style={{ '--c': ROLE_COLORS[member.role] } as CSSProperties}
                     >
                       {ROLE_LABELS[member.role]}
                     </span>
@@ -363,14 +385,15 @@ export function TeamClient({
                     <button
                       type="button"
                       disabled={busyId === member.id}
-                      onClick={() => handleRemoveMember(member)}
-                      className="p-2 rounded-lg text-zinc-400 hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer disabled:opacity-50"
-                      title="Quitar del negocio"
+                      onClick={() => void handleRemoveMember(member)}
+                      aria-label="Quitar del negocio"
+                      className="bz-tint bz-press inline-flex size-11 cursor-pointer items-center justify-center rounded-full disabled:opacity-45"
+                      style={{ '--c': '#ff5fa2' } as CSSProperties}
                     >
                       {busyId === member.id ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <Loader2 className="size-4 animate-spin" aria-hidden />
                       ) : (
-                        <Trash2 className="w-4 h-4" />
+                        <Trash2 className="size-4" aria-hidden />
                       )}
                     </button>
                   )}
@@ -383,42 +406,44 @@ export function TeamClient({
 
       {/* Invitaciones pendientes */}
       {canManage && (
-        <section className="rounded-2xl border border-white/10 bg-white/[0.03] overflow-hidden">
-          <div className="px-6 py-4 border-b border-white/10 flex items-center gap-2.5">
-            <Clock className="w-5 h-5 text-amber-400" />
-            <h2 className="text-base font-semibold text-white">
+        <section className="overflow-hidden rounded-[28px] border border-line bg-surface/90">
+          <div className="flex items-center gap-2.5 border-b border-line px-5 py-4 sm:px-6">
+            <Clock className="size-5 text-accent" aria-hidden />
+            <h2 className="font-display text-xl font-extrabold text-foreground">
               Invitaciones pendientes ({invites.length})
             </h2>
           </div>
 
           {invites.length === 0 ? (
-            <p className="px-6 py-6 text-sm text-zinc-500">
+            <p className="px-5 py-6 text-sm text-muted sm:px-6">
               No hay invitaciones pendientes en este momento.
             </p>
           ) : (
-            <div className="divide-y divide-white/10">
+            <div className="divide-y divide-line">
               {invites.map((invite) => (
                 <div
                   key={invite.id}
-                  className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="flex flex-col justify-between gap-3 px-5 py-4 sm:flex-row sm:items-center sm:px-6"
                 >
                   <div>
-                    <p className="text-sm font-medium text-white">{invite.email}</p>
-                    <p className="text-xs text-zinc-500 mt-0.5">
+                    <p className="font-display text-sm font-bold text-foreground">{invite.email}</p>
+                    <p className="mt-0.5 text-xs text-muted">
                       Expira el {new Date(invite.expiresAt).toLocaleDateString('es-MX')}
                     </p>
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2.5">
                     <span
-                      className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${ROLE_BADGE_CLASS[invite.role]}`}
+                      className="bz-tint rounded-full px-3 py-1 text-xs font-bold"
+                      style={{ '--c': ROLE_COLORS[invite.role] } as CSSProperties}
                     >
                       {ROLE_LABELS[invite.role]}
                     </span>
                     <button
                       type="button"
                       disabled={busyId === invite.id}
-                      onClick={() => handleRevokeInvite(invite)}
-                      className="text-xs text-red-400 hover:text-red-300 px-3 py-1.5 rounded-lg border border-red-500/30 hover:bg-red-500/10 transition-colors cursor-pointer disabled:opacity-50"
+                      onClick={() => void handleRevokeInvite(invite)}
+                      className="bz-tint bz-press inline-flex min-h-11 cursor-pointer items-center rounded-full px-4 text-xs font-bold disabled:opacity-45"
+                      style={{ '--c': '#ff5fa2' } as CSSProperties}
                     >
                       Revocar
                     </button>

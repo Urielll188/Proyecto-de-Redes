@@ -14,15 +14,15 @@ export default async function ContactsPage() {
 
   if (!can(ctx.role, 'contacts.view')) {
     return (
-      <div className="mx-auto max-w-xl rounded-2xl border border-white/10 bg-white/[0.03] p-8 text-center space-y-4">
-        <h1 className="text-xl font-bold text-white">Sin acceso al CRM</h1>
-        <p className="text-sm text-zinc-400">
-          Tu rol actual en <span className="text-zinc-200 font-medium">{ctx.business.name}</span> no
+      <div className="mx-auto max-w-xl space-y-4 rounded-[28px] border border-line bg-surface/90 p-8 text-center">
+        <h1 className="font-display text-2xl font-extrabold text-foreground">Sin acceso al CRM</h1>
+        <p className="text-sm text-muted">
+          Tu rol actual en <span className="font-semibold text-foreground">{ctx.business.name}</span> no
           incluye acceso al directorio de contactos.
         </p>
         <Link
           href="/dashboard"
-          className="inline-flex items-center px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-sm text-white transition-colors"
+          className="bz-press inline-flex min-h-11 items-center rounded-full border border-line bg-raised px-5 text-sm font-bold text-foreground"
         >
           Volver al inicio
         </Link>

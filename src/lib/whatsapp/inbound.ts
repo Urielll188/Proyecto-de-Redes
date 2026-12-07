@@ -1,7 +1,11 @@
 import type { PrismaClient } from '@prisma/client'
 import { hasModule } from '@/lib/business/modules'
 import { buildSalesPrompt, type ChatTurn, type SalesReply } from '@/lib/ai/sales-agent'
+import { extractBusinessFicha } from '@/lib/profile/business-profile-schema'
 import { isOptOut, wantsHuman, type InboundEvent } from './parse'
+
+/** Etiqueta de contactos personales: la IA y los mensajes automáticos nunca les escriben. */
+export const PERSONAL_TAG = 'personal'
 
 /** Créditos que cuesta cada respuesta de la vendedora IA. */
 export const AI_REPLY_COST = 1
@@ -114,7 +118,7 @@ export async function handleInboundMessage(deps: InboundDeps, businessId: string
   // Cualquier mensaje del cliente cancela los seguimientos pendientes ("ya contestó").
   await db.followUp.updateMany({ where: { contactId: contact.id, status: 'PENDIENTE' }, data: { status: 'CANCELADO' } })
 
-  if (!hasModule(business.enabledModules, 'ventas_ia') || !conversation.aiEnabled || contact.optedOut) {
+  if (!hasModule(business.enabledModules, 'ventas_ia') || !conversation.aiEnabled || contact.optedOut || contact.tags.includes(PERSONAL_TAG)) {
     return 'guardado_sin_ia'
   }
 
@@ -146,7 +150,7 @@ export async function handleInboundMessage(deps: InboundDeps, businessId: string
     .map((m) => ({ from: m.direction === 'ENTRANTE' ? 'cliente' : 'negocio', text: m.body! }))
 
   const prompt = buildSalesPrompt(
-    { name: business.name, nicheKey: business.nicheKey, description: business.description, tone: business.tone, serviceAreas: business.serviceAreas, currency: business.currency },
+    { name: business.name, nicheKey: business.nicheKey, description: business.description, tone: business.tone, serviceAreas: business.serviceAreas, currency: business.currency, ficha: extractBusinessFicha(business.settings) },
     offerings.map((o) => ({
       name: o.name,
       type: o.type,
@@ -155,6 +159,7 @@ export async function handleInboundMessage(deps: InboundDeps, businessId: string
       compareAtPrice: o.compareAtPrice?.toString() ?? null,
       durationMinutes: o.durationMinutes,
       hasPhotos: o.imageUrls.length > 0,
+      details: o.details,
     })),
     history,
     contact.name

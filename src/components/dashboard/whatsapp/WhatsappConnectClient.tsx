@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type CSSProperties } from 'react'
 import {
   AlertTriangle,
   CheckCircle2,
@@ -52,7 +52,6 @@ export function WhatsappConnectClient({ businessName }: { businessName: string }
       .finally(() => setBusy(false))
   }
 
-  // Estado inicial y sondeo cada 4 s mientras se espera el escaneo.
   useEffect(() => {
     let active = true
     void fetch('/api/whatsapp/instance')
@@ -71,71 +70,65 @@ export function WhatsappConnectClient({ businessName }: { businessName: string }
       active = false
     }
   }, [])
+
   useEffect(() => {
     if (wa?.status !== 'ESPERANDO_QR') return
     const t = setInterval(() => call('GET').catch(() => undefined), 4000)
     return () => clearInterval(t)
   }, [wa?.status, call])
 
-  const statusBadgeClass =
+  const statusColor =
     wa?.status === 'CONECTADO'
-      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
+      ? '#5eead4'
       : wa?.status === 'ESPERANDO_QR'
-        ? 'bg-amber-500/15 text-amber-300 border-amber-500/35'
-        : 'bg-zinc-800/80 text-zinc-300 border-white/10'
+        ? '#ffd36b'
+        : '#eba463'
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6 pb-10 text-zinc-100">
-      <header className="space-y-1.5">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-400">
-          Canal WhatsApp · Evolution API
-        </p>
-        <h1 className="text-2xl sm:text-3xl font-bold text-white">
+    <div className="mx-auto max-w-2xl space-y-6">
+      <header className="space-y-1">
+        <p className="text-sm text-muted">Canal WhatsApp</p>
+        <h1 className="line-clamp-2 font-display text-[clamp(26px,8vw,38px)] font-extrabold leading-tight tracking-[-0.035em] text-foreground">
           WhatsApp de {businessName}
         </h1>
-        <p className="text-sm text-zinc-400">
-          Vincula el número de tu negocio para activar la Vendedora IA, el seguimiento automático y el Cazador.
+        <p className="text-sm text-muted">
+          Vincula el número de tu negocio para activar la vendedora IA, el seguimiento automático y el Cazador.
         </p>
       </header>
 
-      <section className="rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-xl p-6 space-y-6">
+      <section className="bz-enter space-y-6 rounded-[28px] border border-line bg-surface/90 p-[18px] sm:p-6">
         {/* Barra de estado */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-white/10">
+        <div className="flex flex-col justify-between gap-3 border-b border-line pb-4 sm:flex-row sm:items-center">
           <div className="flex items-center gap-3">
-            <div
-              className={`w-10 h-10 rounded-xl border flex items-center justify-center ${
-                wa?.status === 'CONECTADO'
-                  ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400'
-                  : 'bg-white/5 border-white/10 text-zinc-400'
-              }`}
+            <span
+              className="bz-tint grid size-12 shrink-0 place-items-center rounded-[18px]"
+              style={{ '--c': statusColor } as CSSProperties}
             >
               {wa?.status === 'CONECTADO' ? (
-                <CheckCircle2 className="w-5 h-5" />
+                <CheckCircle2 className="size-6" aria-hidden />
               ) : (
-                <MessageSquare className="w-5 h-5" />
+                <MessageSquare className="size-6" aria-hidden />
               )}
-            </div>
+            </span>
             <div>
-              <p className="text-xs uppercase tracking-wider text-zinc-500 font-semibold">
-                Estado de la sesión
-              </p>
-              <p className="text-sm font-semibold text-white">
-                {wa?.status === 'CONECTADO' && wa.phone ? `+${wa.phone}` : 'Una sesión dedicada por negocio'}
+              <p className="text-xs font-bold text-muted">Estado de la sesión</p>
+              <p className="font-display text-base font-extrabold text-foreground">
+                {wa?.status === 'CONECTADO' && wa.phone
+                  ? `+${wa.phone}`
+                  : 'Una sesión dedicada por negocio'}
               </p>
             </div>
           </div>
 
           <span
-            className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold border self-start sm:self-center ${statusBadgeClass}`}
+            className="bz-tint inline-flex items-center gap-2 self-start rounded-full px-3.5 py-1.5 text-xs font-bold sm:self-center"
+            style={{ '--c': statusColor } as CSSProperties}
           >
             <span
-              className={`w-2 h-2 rounded-full ${
-                wa?.status === 'CONECTADO'
-                  ? 'bg-emerald-400'
-                  : wa?.status === 'ESPERANDO_QR'
-                    ? 'bg-amber-400 animate-pulse'
-                    : 'bg-zinc-500'
+              className={`size-2 rounded-full bg-current ${
+                wa?.status === 'ESPERANDO_QR' ? '[animation:bz-beat_1.2s_ease-in-out_infinite]' : ''
               }`}
+              aria-hidden
             />
             {wa ? LABEL[wa.status] : 'Consultando estado…'}
           </span>
@@ -143,16 +136,20 @@ export function WhatsappConnectClient({ businessName }: { businessName: string }
 
         {/* Código QR */}
         {wa?.status === 'ESPERANDO_QR' && wa.qr && (
-          <div className="rounded-2xl border border-white/10 bg-black/40 p-6 flex flex-col items-center gap-4">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={wa.qr}
-              alt="Código QR para vincular WhatsApp"
-              className="h-64 w-64 rounded-2xl bg-white p-3 shadow-2xl"
-            />
-            <div className="text-center space-y-1 max-w-md">
-              <p className="text-sm font-medium text-white">Escanea desde tu teléfono</p>
-              <p className="text-xs text-zinc-400">
+          <div className="flex flex-col items-center gap-4 rounded-[24px] border border-line bg-raised p-6">
+            <div className="rounded-[22px] p-3 shadow-lg" style={{ backgroundColor: '#ffffff' }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={wa.qr}
+                alt="Código QR para vincular WhatsApp"
+                className="h-64 w-64 rounded-[14px]"
+              />
+            </div>
+            <div className="max-w-md space-y-1 text-center">
+              <p className="font-display text-base font-bold text-foreground">
+                Escanea desde tu teléfono
+              </p>
+              <p className="text-xs leading-relaxed text-muted">
                 Abre WhatsApp → Dispositivos vinculados → Vincular un dispositivo y apunta la cámara. Esta pantalla se actualiza sola cada 4 segundos.
               </p>
             </div>
@@ -161,11 +158,9 @@ export function WhatsappConnectClient({ businessName }: { businessName: string }
 
         {/* Pairing code */}
         {wa?.pairingCode && (
-          <div className="rounded-xl border border-cyan-500/30 bg-cyan-500/10 p-4 text-center space-y-1">
-            <p className="text-xs text-cyan-300 font-medium">Código de vinculación de 8 dígitos</p>
-            <p className="text-2xl font-black tracking-[0.25em] text-white font-mono">
-              {wa.pairingCode}
-            </p>
+          <div className="space-y-1 rounded-[24px] border border-line bg-tile-violet p-5 text-center text-tile-violet-ink">
+            <p className="text-xs font-bold opacity-80">Código de vinculación de 8 dígitos</p>
+            <p className="font-mono text-3xl font-black tracking-[0.25em]">{wa.pairingCode}</p>
           </div>
         )}
 
@@ -176,14 +171,14 @@ export function WhatsappConnectClient({ businessName }: { businessName: string }
               type="button"
               onClick={() => run('POST')}
               disabled={busy}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 px-5 py-2.5 text-sm font-bold text-black shadow-lg shadow-emerald-500/20 transition-all cursor-pointer disabled:opacity-50"
+              className="bz-press inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-full bg-foreground px-6 text-sm font-extrabold text-background disabled:opacity-40"
             >
               {busy ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
+                <Loader2 className="size-4 animate-spin" aria-hidden />
               ) : wa?.status === 'ESPERANDO_QR' ? (
-                <RefreshCw className="w-4 h-4" />
+                <RefreshCw className="size-4" aria-hidden />
               ) : (
-                <QrCode className="w-4 h-4" />
+                <QrCode className="size-4" aria-hidden />
               )}
               {busy
                 ? 'Generando…'
@@ -200,9 +195,14 @@ export function WhatsappConnectClient({ businessName }: { businessName: string }
                 ) && run('DELETE')
               }
               disabled={busy}
-              className="inline-flex items-center gap-2 rounded-xl border border-red-500/40 bg-red-500/10 hover:bg-red-500/20 px-4 py-2.5 text-sm font-semibold text-red-300 transition-colors cursor-pointer disabled:opacity-50"
+              className="bz-tint bz-press inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-full px-5 text-sm font-bold disabled:opacity-40"
+              style={{ '--c': '#ff5fa2' } as CSSProperties}
             >
-              {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <PowerOff className="w-4 h-4" />}
+              {busy ? (
+                <Loader2 className="size-4 animate-spin" aria-hidden />
+              ) : (
+                <PowerOff className="size-4" aria-hidden />
+              )}
               Desconectar sesión
             </button>
           )}
@@ -211,27 +211,27 @@ export function WhatsappConnectClient({ businessName }: { businessName: string }
         {/* Alternativa sin cámara */}
         {wa?.status !== 'CONECTADO' && (
           <form
-            className="pt-4 border-t border-white/10 space-y-2.5"
+            className="space-y-3 border-t border-line pt-5"
             onSubmit={(e) => {
               e.preventDefault()
               run('POST', { phoneNumber: phone })
             }}
           >
-            <label className="text-xs font-semibold text-zinc-400 flex items-center gap-1.5">
-              <Smartphone className="w-3.5 h-3.5 text-zinc-500" />
+            <label className="flex items-center gap-1.5 text-xs font-bold text-muted">
+              <Smartphone className="size-4 text-accent" aria-hidden />
               ¿Sin cámara? Vincula con código numérico
             </label>
-            <div className="flex flex-col sm:flex-row gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row">
               <input
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="Tu número con código de país: 52 1 55 1234 5678"
-                className="flex-1 rounded-xl border border-white/15 bg-black/40 px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-cyan-400/60"
+                className="min-h-12 flex-1 rounded-full border border-line bg-raised px-4 text-sm text-foreground placeholder:text-muted focus:border-accent focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={busy || !phone.trim()}
-                className="rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 px-4 py-2.5 text-xs font-semibold text-zinc-200 transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+                className="bz-press inline-flex min-h-12 shrink-0 cursor-pointer items-center justify-center rounded-full border border-line bg-raised px-5 text-xs font-bold text-foreground disabled:opacity-40"
               >
                 Pedir código
               </button>
@@ -240,17 +240,23 @@ export function WhatsappConnectClient({ businessName }: { businessName: string }
         )}
 
         {error && (
-          <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-300">
+          <div
+            className="bz-tint rounded-[18px] px-4 py-3 text-xs font-semibold"
+            style={{ '--c': '#ff5fa2' } as CSSProperties}
+          >
             {error}
           </div>
         )}
       </section>
 
-      <div className="rounded-xl border border-amber-500/20 bg-amber-500/[0.06] p-4 flex items-start gap-3 text-xs text-amber-200/80">
-        <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+      <div
+        className="bz-tint flex items-start gap-3 rounded-[24px] p-4 text-xs"
+        style={{ '--c': '#ffd36b' } as CSSProperties}
+      >
+        <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
         <p className="leading-relaxed">
           Usamos vinculación por QR. Envía mensajes con moderación y respeta siempre la palabra{' '}
-          <strong className="text-amber-200">BAJA</strong>: el envío masivo a desconocidos puede hacer que WhatsApp restrinja el número.
+          <strong>BAJA</strong>: el envío masivo a desconocidos puede hacer que WhatsApp restrinja el número.
         </p>
       </div>
     </div>

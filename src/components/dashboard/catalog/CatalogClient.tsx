@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useMemo, useState } from 'react'
+import React, { useMemo, useState, type CSSProperties } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import type { OfferingType } from '@prisma/client'
@@ -14,20 +14,28 @@ import {
   Package,
   Plus,
   Search,
+  Share2,
   Sparkles,
   Trash2,
   Wrench,
   X,
 } from 'lucide-react'
 import type { SerializedOffering } from '@/lib/catalog/offerings'
+import { CatalogImageGalleryInput } from './CatalogImageGalleryInput'
+import { ProductAssistantModal } from './ProductAssistantModal'
+import { ShareStoreModal } from './ShareStoreModal'
 
 interface CatalogClientProps {
   businessName: string
+  businessSlug?: string
+  appUrl?: string
   currency: string
   defaultType: OfferingType
   offeringLabel: { singular: string; plural: string }
   canEdit: boolean
   initialOfferings: SerializedOffering[]
+  /** Abre el asistente de fotos al entrar (botón + del celular). */
+  openAssistant?: boolean
 }
 
 interface OfferingFormState {
@@ -38,9 +46,14 @@ interface OfferingFormState {
   price: string
   compareAtPrice: string
   durationMinutes: string
-  imageUrlsText: string
+  imageUrls: string[]
   isActive: boolean
 }
+
+const PLACEHOLDER_COLORS = ['#eba463', '#b9a4ff', '#5eead4', '#ff5fa2', '#ffd36b']
+
+const INPUT_CLASS =
+  'min-h-12 w-full rounded-[18px] border border-line bg-raised px-4 py-2.5 text-base text-foreground placeholder:text-muted focus:border-accent focus:outline-none sm:text-sm'
 
 function formatMoney(amount: number, currency: string): string {
   try {
@@ -56,17 +69,24 @@ function formatMoney(amount: number, currency: string): string {
 
 export function CatalogClient({
   businessName,
+  businessSlug,
+  appUrl,
   currency,
   defaultType,
   offeringLabel,
   canEdit,
   initialOfferings,
+  openAssistant = false,
 }: CatalogClientProps) {
   const router = useRouter()
   const [offerings, setOfferings] = useState<SerializedOffering[]>(initialOfferings)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all')
   const [modalOpen, setModalOpen] = useState(false)
+  const [detailItem, setDetailItem] = useState<SerializedOffering | null>(null)
+  const [detailPhotoIdx, setDetailPhotoIdx] = useState(0)
+  const [assistantOpen, setAssistantOpen] = useState(openAssistant)
+  const [shareOpen, setShareOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
 
@@ -77,7 +97,7 @@ export function CatalogClient({
     price: '',
     compareAtPrice: '',
     durationMinutes: '',
-    imageUrlsText: '',
+    imageUrls: [],
     isActive: true,
   })
 
@@ -101,7 +121,13 @@ export function CatalogClient({
     setModalOpen(true)
   }
 
+  const openDetail = (item: SerializedOffering) => {
+    setDetailPhotoIdx(0)
+    setDetailItem(item)
+  }
+
   const openEdit = (item: SerializedOffering) => {
+    setDetailItem(null)
     setForm({
       id: item.id,
       type: item.type,
@@ -110,7 +136,7 @@ export function CatalogClient({
       price: String(item.price),
       compareAtPrice: item.compareAtPrice !== null ? String(item.compareAtPrice) : '',
       durationMinutes: item.durationMinutes !== null ? String(item.durationMinutes) : '',
-      imageUrlsText: item.imageUrls.join('\n'),
+      imageUrls: item.imageUrls,
       isActive: item.isActive,
     })
     setModalOpen(true)
@@ -120,11 +146,6 @@ export function CatalogClient({
     e.preventDefault()
     setSaving(true)
     try {
-      const imageUrls = form.imageUrlsText
-        .split('\n')
-        .map((s) => s.trim())
-        .filter(Boolean)
-
       const payload = {
         type: form.type,
         name: form.name.trim(),
@@ -132,7 +153,7 @@ export function CatalogClient({
         price: form.price,
         compareAtPrice: form.compareAtPrice.trim() || null,
         durationMinutes: form.type === 'SERVICE' ? form.durationMinutes.trim() || null : null,
-        imageUrls,
+        imageUrls: form.imageUrls,
         isActive: form.isActive,
       }
 
@@ -176,6 +197,7 @@ export function CatalogClient({
         return
       }
       setOfferings((prev) => prev.map((o) => (o.id === item.id ? data.offering : o)))
+      setDetailItem((prev) => (prev && prev.id === item.id ? data.offering : prev))
       toast.success(item.isActive ? 'Pausado en catálogo.' : 'Activado en catálogo.')
     } catch {
       toast.error('Error de red.')
@@ -195,6 +217,7 @@ export function CatalogClient({
         return
       }
       setOfferings((prev) => prev.filter((o) => o.id !== item.id))
+      setDetailItem((prev) => (prev && prev.id === item.id ? null : prev))
       toast.success('Eliminado del catálogo.')
       router.refresh()
     } catch {
@@ -207,50 +230,79 @@ export function CatalogClient({
   const capitalizedPlural =
     offeringLabel.plural.charAt(0).toUpperCase() + offeringLabel.plural.slice(1)
 
+  const activeCount = offerings.filter((o) => o.isActive).length
+
   return (
-    <div className="space-y-6 pb-10">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-400">
-            Catálogo de {businessName}
-          </p>
-          <h1 className="text-2xl sm:text-3xl font-bold text-white mt-1">{capitalizedPlural}</h1>
-          <p className="text-sm text-zinc-400 mt-1 flex items-center gap-1.5">
-            <Sparkles className="w-4 h-4 text-emerald-400 shrink-0" />
-            La Vendedora IA de WhatsApp cotiza usando únicamente lo que esté activo aquí.
+    <div className="mx-auto max-w-6xl space-y-6">
+      {/* Encabezado */}
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <p className="text-sm text-muted">Catálogo de {businessName}</p>
+          <h1 className="font-display text-[32px] font-extrabold leading-tight tracking-[-0.035em] text-foreground sm:text-[38px]">
+            {capitalizedPlural}
+          </h1>
+          <p className="mt-1 flex items-center gap-1.5 text-sm text-muted">
+            <Sparkles className="size-4 shrink-0 text-accent" aria-hidden />
+            La vendedora IA cotiza usando únicamente lo que esté activo aquí.
           </p>
         </div>
 
-        {canEdit && (
-          <button
-            type="button"
-            onClick={openCreate}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white text-sm font-semibold shadow-lg shadow-cyan-500/20 cursor-pointer shrink-0"
-          >
-            <Plus className="w-4 h-4" />
-            Agregar {offeringLabel.singular}
-          </button>
-        )}
-      </div>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {businessSlug && (
+            <button
+              type="button"
+              onClick={() => setShareOpen(true)}
+              className="bz-press inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full border border-line bg-raised px-4 text-sm font-bold text-foreground"
+            >
+              <Share2 className="size-4 text-accent" aria-hidden />
+              Compartir mi tienda
+            </button>
+          )}
+          {canEdit && (
+            <>
+              <button
+                type="button"
+                onClick={() => setAssistantOpen(true)}
+                className="bz-tint bz-press inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full px-4 text-sm font-bold"
+                style={{ '--c': '#b9a4ff' } as CSSProperties}
+              >
+                <Sparkles className="size-4" aria-hidden />
+                Agregar con IA desde fotos
+              </button>
+              <button
+                type="button"
+                onClick={openCreate}
+                className="bz-press inline-flex min-h-12 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full bg-foreground px-5 text-sm font-extrabold text-background"
+              >
+                <Plus className="size-4" aria-hidden />
+                Agregar {offeringLabel.singular}
+              </button>
+            </>
+          )}
+        </div>
+      </header>
 
-      {/* Filtros */}
-      <div className="flex flex-col sm:flex-row gap-3">
+      {/* Buscador + filtros */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search
+            className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted"
+            aria-hidden
+          />
           <input
-            type="text"
+            type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={`Buscar en ${offeringLabel.plural}...`}
-            className="w-full rounded-xl bg-white/[0.03] border border-white/10 pl-10 pr-4 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-cyan-400/60"
+            aria-label={`Buscar en ${offeringLabel.plural}`}
+            className="min-h-12 w-full rounded-full border border-line bg-surface pl-11 pr-4 text-sm text-foreground placeholder:text-muted focus:border-accent focus:outline-none"
           />
         </div>
-        <div className="flex rounded-xl bg-white/[0.03] border border-white/10 p-1">
+        <div className="flex gap-1.5 rounded-full border border-line bg-surface p-1">
           {(
             [
               { key: 'all', label: `Todos (${offerings.length})` },
-              { key: 'active', label: `Activos (${offerings.filter((o) => o.isActive).length})` },
+              { key: 'active', label: `Activos (${activeCount})` },
               { key: 'inactive', label: 'Pausados' },
             ] as const
           ).map((tab) => (
@@ -258,10 +310,10 @@ export function CatalogClient({
               key={tab.key}
               type="button"
               onClick={() => setStatusFilter(tab.key)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+              className={`bz-press min-h-10 flex-1 cursor-pointer whitespace-nowrap rounded-full px-3.5 text-xs font-bold transition-colors sm:flex-initial ${
                 statusFilter === tab.key
-                  ? 'bg-cyan-500/20 text-cyan-300'
-                  : 'text-zinc-400 hover:text-zinc-200'
+                  ? 'bg-foreground text-background'
+                  : 'text-muted hover:text-foreground'
               }`}
             >
               {tab.label}
@@ -270,168 +322,448 @@ export function CatalogClient({
         </div>
       </div>
 
-      {/* Lista / Grid */}
+      {/* Cuadrícula de tarjetas con foto grande */}
       {filtered.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-white/15 bg-white/[0.02] p-12 text-center space-y-3">
-          <Package className="w-10 h-10 text-zinc-600 mx-auto" />
-          <p className="text-base font-semibold text-white">
+        <section className="bz-enter rounded-[28px] border border-dashed border-line bg-surface/90 px-6 py-12 text-center">
+          <div
+            className="bz-tint mx-auto mb-4 grid size-14 place-items-center rounded-[20px]"
+            style={{ '--c': '#5eead4' } as CSSProperties}
+          >
+            <Package className="size-7" aria-hidden />
+          </div>
+          <p className="font-display text-xl font-extrabold text-foreground">
             {offerings.length === 0
               ? `Aún no tienes ${offeringLabel.plural} en tu catálogo`
               : 'Sin resultados para tu búsqueda'}
           </p>
-          <p className="text-xs text-zinc-400 max-w-md mx-auto">
-            Agrega precios, descripciones y fotos reales para que tu equipo y la Vendedora IA respondan con precisión.
+          <p className="mx-auto mt-2 max-w-md text-sm text-muted">
+            Agrega precios, descripciones y fotos reales para que tu equipo y la vendedora IA respondan con precisión.
           </p>
           {canEdit && offerings.length === 0 && (
-            <button
-              type="button"
-              onClick={openCreate}
-              className="mt-2 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black text-xs font-bold cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              Crear primer {offeringLabel.singular}
-            </button>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => setAssistantOpen(true)}
+                className="bz-press inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-full bg-foreground px-6 text-sm font-extrabold text-background"
+              >
+                <Sparkles className="size-4" aria-hidden />
+                Subir con fotos e IA
+              </button>
+              <button
+                type="button"
+                onClick={openCreate}
+                className="bz-press inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-full border border-line bg-raised px-5 text-sm font-bold text-foreground"
+              >
+                <Plus className="size-4" aria-hidden />
+                Crear primer {offeringLabel.singular}
+              </button>
+            </div>
           )}
-        </div>
+        </section>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filtered.map((item) => (
-            <article
-              key={item.id}
-              className={`rounded-2xl border p-5 flex flex-col justify-between gap-4 transition-all ${
-                item.isActive
-                  ? 'bg-white/[0.03] border-white/10 hover:border-white/20'
-                  : 'bg-black/30 border-white/5 opacity-65'
-              }`}
-            >
-              <div className="space-y-3">
-                <div className="flex items-start justify-between gap-2">
-                  <span
-                    className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
-                      item.type === 'SERVICE'
-                        ? 'bg-purple-500/15 text-purple-300 border-purple-500/30'
-                        : 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30'
-                    }`}
-                  >
-                    {item.type === 'SERVICE' ? (
-                      <Wrench className="w-3 h-3" />
+        <div className="bz-stagger grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {filtered.map((item, idx) => {
+            const tileColor = PLACEHOLDER_COLORS[idx % PLACEHOLDER_COLORS.length]
+            return (
+              <article
+                key={item.id}
+                className={`group flex flex-col justify-between overflow-hidden rounded-[28px] border border-line bg-surface/90 transition-all ${
+                  item.isActive ? '' : 'opacity-65'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => openDetail(item)}
+                  className="bz-press block w-full cursor-pointer text-left"
+                >
+                  {/* Foto grande */}
+                  <div className="relative aspect-[4/3] w-full overflow-hidden bg-raised">
+                    {item.imageUrls[0] ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={item.imageUrls[0]}
+                        alt={item.name}
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                      />
                     ) : (
-                      <Package className="w-3 h-3" />
+                      <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-6">
+                        <span
+                          className="bz-tint grid size-14 place-items-center rounded-[20px]"
+                          style={{ '--c': tileColor } as CSSProperties}
+                        >
+                          {item.type === 'SERVICE' ? (
+                            <Wrench className="size-7" aria-hidden />
+                          ) : (
+                            <Package className="size-7" aria-hidden />
+                          )}
+                        </span>
+                        <span className="text-xs font-semibold text-muted">Sin foto todavía</span>
+                      </div>
                     )}
-                    {item.type === 'SERVICE' ? 'Servicio' : 'Producto'}
-                  </span>
-                  <span
-                    className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
-                      item.isActive
-                        ? 'bg-emerald-500/15 text-emerald-300'
-                        : 'bg-zinc-800 text-zinc-400'
-                    }`}
-                  >
-                    {item.isActive ? 'Activo' : 'Pausado'}
-                  </span>
-                </div>
 
-                <div>
-                  <h2 className="text-base font-bold text-white leading-snug">{item.name}</h2>
-                  {item.description && (
-                    <p className="mt-1.5 text-xs text-zinc-400 line-clamp-3 leading-relaxed">
-                      {item.description}
-                    </p>
+                    <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
+                      <span className="rounded-full border border-line bg-background/85 px-2.5 py-1 text-xs font-bold text-foreground backdrop-blur-md">
+                        {item.type === 'SERVICE' ? 'Servicio' : 'Producto'}
+                      </span>
+                      <span
+                        className="rounded-full border border-line bg-background/85 px-2.5 py-1 text-xs font-bold backdrop-blur-md"
+                        style={{ color: item.isActive ? '#5eead4' : '#ff5fa2' }}
+                      >
+                        {item.isActive ? 'Activo' : 'Pausado'}
+                      </span>
+                    </div>
+
+                    {item.imageUrls.length > 1 && (
+                      <span className="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-full border border-line bg-background/85 px-2.5 py-1 text-xs font-bold text-foreground backdrop-blur-md">
+                        <ImageIcon className="size-3.5" aria-hidden />
+                        {item.imageUrls.length}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Cuerpo de la tarjeta */}
+                  <div className="space-y-2.5 p-[18px]">
+                    <h2 className="line-clamp-2 font-display text-lg font-extrabold leading-snug text-foreground">
+                      {item.name}
+                    </h2>
+
+                    <div className="flex flex-wrap items-baseline gap-2">
+                      <span className="font-display text-[30px] font-extrabold leading-none tracking-[-0.03em] tabular-nums text-foreground">
+                        {formatMoney(item.price, currency)}
+                      </span>
+                      {item.compareAtPrice !== null && item.compareAtPrice > item.price && (
+                        <span className="text-sm font-medium text-muted line-through">
+                          {formatMoney(item.compareAtPrice, currency)}
+                        </span>
+                      )}
+                    </div>
+
+                    {item.description && (
+                      <p className="line-clamp-2 text-xs leading-relaxed text-muted">
+                        {item.description}
+                      </p>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5 text-xs text-muted">
+                      {item.durationMinutes && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-raised px-2.5 py-1 font-semibold">
+                          <Clock className="size-3.5 text-accent" aria-hidden />
+                          {item.durationMinutes} min
+                        </span>
+                      )}
+                      {item.details?.condition && (
+                        <span className="rounded-full bg-raised px-2.5 py-1 font-semibold">
+                          {item.details.condition}
+                        </span>
+                      )}
+                      {item.details?.stock !== undefined && item.details?.stock !== null && (
+                        <span className="rounded-full bg-raised px-2.5 py-1 font-semibold">
+                          Stock: {String(item.details.stock)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </button>
+
+                {canEdit && (
+                  <div className="flex items-center justify-between gap-2 border-t border-line px-[18px] py-3">
+                    <button
+                      type="button"
+                      disabled={busyId === item.id}
+                      onClick={() => void handleToggleActive(item)}
+                      className="bz-press inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-raised px-3.5 text-xs font-bold text-foreground disabled:opacity-40"
+                    >
+                      {item.isActive ? (
+                        <>
+                          <EyeOff className="size-3.5 text-muted" aria-hidden />
+                          Pausar
+                        </>
+                      ) : (
+                        <>
+                          <Eye className="size-3.5 text-accent" aria-hidden />
+                          Activar
+                        </>
+                      )}
+                    </button>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => openEdit(item)}
+                        aria-label={`Editar ${item.name}`}
+                        className="bz-press inline-flex size-11 cursor-pointer items-center justify-center rounded-full border border-line bg-raised text-foreground"
+                      >
+                        <Edit3 className="size-4" aria-hidden />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyId === item.id}
+                        onClick={() => void handleDelete(item)}
+                        aria-label={`Eliminar ${item.name}`}
+                        className="bz-tint bz-press inline-flex size-11 cursor-pointer items-center justify-center rounded-full disabled:opacity-40"
+                        style={{ '--c': '#ff5fa2' } as CSSProperties}
+                      >
+                        <Trash2 className="size-4" aria-hidden />
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </article>
+            )
+          })}
+        </div>
+      )}
+
+      {/* Hoja de detalle del producto (sube desde abajo en celular) */}
+      {detailItem && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-background/75 backdrop-blur-md sm:items-center sm:p-5"
+          onClick={() => setDetailItem(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={detailItem.name}
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-t-[32px] border border-line bg-surface shadow-2xl [animation:bz-sheet_.45s_cubic-bezier(.34,1.35,.5,1)_both] sm:rounded-[32px]"
+          >
+            <div className="mx-auto mt-2.5 h-1.5 w-12 shrink-0 rounded-full bg-line sm:hidden" aria-hidden />
+
+            <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span
+                  className="bz-tint rounded-full px-3 py-1 text-xs font-bold"
+                  style={
+                    {
+                      '--c': detailItem.type === 'SERVICE' ? '#b9a4ff' : '#eba463',
+                    } as CSSProperties
+                  }
+                >
+                  {detailItem.type === 'SERVICE' ? 'Servicio' : 'Producto'}
+                </span>
+                <span
+                  className="bz-tint rounded-full px-3 py-1 text-xs font-bold"
+                  style={
+                    {
+                      '--c': detailItem.isActive ? '#5eead4' : '#ff5fa2',
+                    } as CSSProperties
+                  }
+                >
+                  {detailItem.isActive ? 'Activo' : 'Pausado'}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDetailItem(null)}
+                aria-label="Cerrar detalle"
+                className="bz-press inline-flex size-11 cursor-pointer items-center justify-center rounded-full border border-line bg-raised text-foreground"
+              >
+                <X className="size-5" aria-hidden />
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-5 overflow-y-auto p-5">
+              {detailItem.imageUrls.length > 0 && (
+                <div className="space-y-2.5">
+                  <div className="aspect-[4/3] w-full overflow-hidden rounded-[24px] border border-line bg-raised">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={detailItem.imageUrls[detailPhotoIdx] ?? detailItem.imageUrls[0]}
+                      alt={detailItem.name}
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                  {detailItem.imageUrls.length > 1 && (
+                    <div className="flex gap-2 overflow-x-auto pb-1">
+                      {detailItem.imageUrls.map((url, idx) => (
+                        <button
+                          key={`${url}-${idx}`}
+                          type="button"
+                          onClick={() => setDetailPhotoIdx(idx)}
+                          className={`bz-press size-14 shrink-0 cursor-pointer overflow-hidden rounded-[14px] border-2 ${
+                            detailPhotoIdx === idx ? 'border-accent' : 'border-line opacity-70'
+                          }`}
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={url} alt="" className="h-full w-full object-cover" />
+                        </button>
+                      ))}
+                    </div>
                   )}
                 </div>
+              )}
 
-                <div className="flex items-baseline gap-2.5 pt-1">
-                  <span className="text-xl font-black text-white">
-                    {formatMoney(item.price, currency)}
+              <div>
+                <h2 className="font-display text-2xl font-extrabold leading-tight text-foreground">
+                  {detailItem.name}
+                </h2>
+                <div className="mt-2 flex flex-wrap items-baseline gap-2.5">
+                  <span className="font-display text-[38px] font-extrabold leading-none tracking-[-0.04em] tabular-nums text-foreground">
+                    {formatMoney(detailItem.price, currency)}
                   </span>
-                  {item.compareAtPrice !== null && item.compareAtPrice > item.price && (
-                    <span className="text-xs text-zinc-500 line-through">
-                      {formatMoney(item.compareAtPrice, currency)}
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-3 text-[11px] text-zinc-400">
-                  {item.durationMinutes && (
-                    <span className="inline-flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5 text-purple-400" />
-                      {item.durationMinutes} min
-                    </span>
-                  )}
-                  {item.imageUrls.length > 0 && (
-                    <span className="inline-flex items-center gap-1">
-                      <ImageIcon className="w-3.5 h-3.5 text-cyan-400" />
-                      {item.imageUrls.length} foto{item.imageUrls.length > 1 ? 's' : ''}
+                  {detailItem.compareAtPrice !== null && detailItem.compareAtPrice > detailItem.price && (
+                    <span className="text-base font-medium text-muted line-through">
+                      {formatMoney(detailItem.compareAtPrice, currency)}
                     </span>
                   )}
                 </div>
               </div>
 
-              {canEdit && (
-                <div className="flex items-center justify-between pt-3 border-t border-white/10">
+              {detailItem.description && (
+                <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted">
+                  {detailItem.description}
+                </p>
+              )}
+
+              {(detailItem.durationMinutes ||
+                detailItem.details?.condition ||
+                detailItem.details?.stock !== undefined ||
+                detailItem.details?.audience ||
+                (detailItem.details?.facts && detailItem.details.facts.length > 0) ||
+                (detailItem.details?.sellingPoints && detailItem.details.sellingPoints.length > 0)) && (
+                <div className="space-y-2.5 rounded-[22px] border border-line bg-raised p-4 text-sm">
+                  <p className="font-display text-sm font-bold text-foreground">
+                    Lo que sabe tu vendedora IA
+                  </p>
+                  <div className="flex flex-wrap gap-2 text-xs">
+                    {detailItem.durationMinutes && (
+                      <span className="rounded-full border border-line bg-surface px-3 py-1 font-semibold text-foreground">
+                        Duración: {detailItem.durationMinutes} min
+                      </span>
+                    )}
+                    {detailItem.details?.condition && (
+                      <span className="rounded-full border border-line bg-surface px-3 py-1 font-semibold text-foreground">
+                        Estado: {detailItem.details.condition}
+                      </span>
+                    )}
+                    {detailItem.details?.stock !== undefined && detailItem.details?.stock !== null && (
+                      <span className="rounded-full border border-line bg-surface px-3 py-1 font-semibold text-foreground">
+                        Existencias: {String(detailItem.details.stock)}
+                      </span>
+                    )}
+                  </div>
+                  {detailItem.details?.audience && (
+                    <p className="text-xs text-muted">
+                      <span className="font-bold text-foreground">Ideal para: </span>
+                      {detailItem.details.audience}
+                    </p>
+                  )}
+                  {detailItem.details?.facts && detailItem.details.facts.length > 0 && (
+                    <p className="text-xs text-muted">
+                      <span className="font-bold text-foreground">Datos: </span>
+                      {detailItem.details.facts.join(' · ')}
+                    </p>
+                  )}
+                  {detailItem.details?.sellingPoints && detailItem.details.sellingPoints.length > 0 && (
+                    <p className="text-xs text-muted">
+                      <span className="font-bold text-foreground">Puntos fuertes: </span>
+                      {detailItem.details.sellingPoints.join(' · ')}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {canEdit && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-surface px-5 py-4 pb-[max(16px,env(safe-area-inset-bottom))]">
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    disabled={busyId === item.id}
-                    onClick={() => handleToggleActive(item)}
-                    className="inline-flex items-center gap-1.5 text-xs text-zinc-300 hover:text-white cursor-pointer disabled:opacity-50"
+                    disabled={busyId === detailItem.id}
+                    onClick={() => void handleToggleActive(detailItem)}
+                    className="bz-press inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-line bg-raised px-4 text-xs font-bold text-foreground disabled:opacity-40"
                   >
-                    {item.isActive ? (
+                    {detailItem.isActive ? (
                       <>
-                        <EyeOff className="w-3.5 h-3.5 text-zinc-400" />
+                        <EyeOff className="size-4 text-muted" aria-hidden />
                         Pausar
                       </>
                     ) : (
                       <>
-                        <Eye className="w-3.5 h-3.5 text-emerald-400" />
+                        <Eye className="size-4 text-accent" aria-hidden />
                         Activar
                       </>
                     )}
                   </button>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => openEdit(item)}
-                      className="p-2 rounded-lg text-zinc-400 hover:text-cyan-300 hover:bg-white/5 cursor-pointer"
-                      title="Editar"
-                    >
-                      <Edit3 className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busyId === item.id}
-                      onClick={() => handleDelete(item)}
-                      className="p-2 rounded-lg text-zinc-400 hover:text-red-400 hover:bg-red-500/10 cursor-pointer disabled:opacity-50"
-                      title="Eliminar"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    disabled={busyId === detailItem.id}
+                    onClick={() => void handleDelete(detailItem)}
+                    className="bz-tint bz-press inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full px-4 text-xs font-bold disabled:opacity-40"
+                    style={{ '--c': '#ff5fa2' } as CSSProperties}
+                  >
+                    <Trash2 className="size-4" aria-hidden />
+                    Eliminar
+                  </button>
                 </div>
-              )}
-            </article>
-          ))}
+                <button
+                  type="button"
+                  onClick={() => openEdit(detailItem)}
+                  className="bz-press inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-full bg-foreground px-6 text-sm font-extrabold text-background"
+                >
+                  <Edit3 className="size-4" aria-hidden />
+                  Editar
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       )}
 
-      {/* Modal Crear / Editar */}
+      {/* Modal Compartir mi tienda */}
+      {shareOpen && businessSlug && (
+        <ShareStoreModal
+          businessName={businessName}
+          businessSlug={businessSlug}
+          baseUrl={appUrl}
+          sampleProducts={offerings.filter((o) => o.isActive).map((o) => o.name)}
+          onClose={() => setShareOpen(false)}
+        />
+      )}
+
+      {/* Modal Asistente con IA desde fotos */}
+      {assistantOpen && (
+        <ProductAssistantModal
+          currency={currency}
+          onClose={() => setAssistantOpen(false)}
+          onSaved={(createdOfferings) => {
+            setOfferings((prev) => [...createdOfferings, ...prev])
+            setAssistantOpen(false)
+            toast.success(
+              `Se guardaron ${createdOfferings.length} elemento${createdOfferings.length === 1 ? '' : 's'} en tu catálogo.`
+            )
+            router.refresh()
+          }}
+        />
+      )}
+
+      {/* Hoja / Modal Crear o Editar */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-white/15 bg-[#0b0b10] p-6 space-y-5 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-white">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-background/75 backdrop-blur-md sm:items-center sm:p-5">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={form.id ? `Editar ${offeringLabel.singular}` : `Nuevo ${offeringLabel.singular}`}
+            className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-[32px] border border-line bg-surface shadow-2xl [animation:bz-sheet_.45s_cubic-bezier(.34,1.35,.5,1)_both] sm:rounded-[32px]"
+          >
+            <div className="mx-auto mt-2.5 h-1.5 w-12 shrink-0 rounded-full bg-line sm:hidden" aria-hidden />
+
+            <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
+              <h2 className="font-display text-xl font-extrabold text-foreground">
                 {form.id ? `Editar ${offeringLabel.singular}` : `Nuevo ${offeringLabel.singular}`}
               </h2>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="p-1.5 text-zinc-400 hover:text-white rounded-lg hover:bg-white/5 cursor-pointer"
+                aria-label="Cerrar formulario"
+                className="bz-press inline-flex size-11 cursor-pointer items-center justify-center rounded-full border border-line bg-raised text-foreground"
               >
-                <X className="w-5 h-5" />
+                <X className="size-5" aria-hidden />
               </button>
             </div>
 
-            <form onSubmit={handleSave} className="space-y-4">
-              <div className="grid grid-cols-2 gap-2">
+            <form onSubmit={handleSave} className="flex-1 space-y-4 overflow-y-auto p-5 pb-[max(24px,env(safe-area-inset-bottom))]">
+              <div className="grid grid-cols-2 gap-2 rounded-full border border-line bg-raised p-1">
                 {(
                   [
                     { value: 'PRODUCT', label: 'Producto' },
@@ -442,10 +774,10 @@ export function CatalogClient({
                     key={opt.value}
                     type="button"
                     onClick={() => setForm((f) => ({ ...f, type: opt.value }))}
-                    className={`py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
+                    className={`bz-press min-h-11 cursor-pointer rounded-full text-sm font-bold transition-colors ${
                       form.type === opt.value
-                        ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/40'
-                        : 'bg-white/[0.03] text-zinc-400 border-white/10'
+                        ? 'bg-foreground text-background'
+                        : 'text-muted hover:text-foreground'
                     }`}
                   >
                     {opt.label}
@@ -453,10 +785,8 @@ export function CatalogClient({
                 ))}
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
-                  Nombre *
-                </label>
+              <label className="block space-y-1.5">
+                <span className="block text-sm font-bold text-foreground">Nombre *</span>
                 <input
                   type="text"
                   required
@@ -465,15 +795,13 @@ export function CatalogClient({
                   value={form.name}
                   onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                   placeholder="Ej. Paquete Premium, Limpieza Dental..."
-                  className="w-full rounded-xl bg-black/50 border border-white/15 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400/60"
+                  className={INPUT_CLASS}
                 />
-              </div>
+              </label>
 
               <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
-                    Precio ({currency}) *
-                  </label>
+                <label className="block space-y-1.5">
+                  <span className="block text-sm font-bold text-foreground">Precio ({currency}) *</span>
                   <input
                     type="number"
                     step="0.01"
@@ -482,13 +810,11 @@ export function CatalogClient({
                     value={form.price}
                     onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))}
                     placeholder="0.00"
-                    className="w-full rounded-xl bg-black/50 border border-white/15 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400/60"
+                    className={INPUT_CLASS}
                   />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
-                    Precio de referencia
-                  </label>
+                </label>
+                <label className="block space-y-1.5">
+                  <span className="block text-sm font-bold text-foreground">Precio anterior</span>
                   <input
                     type="number"
                     step="0.01"
@@ -496,16 +822,16 @@ export function CatalogClient({
                     value={form.compareAtPrice}
                     onChange={(e) => setForm((f) => ({ ...f, compareAtPrice: e.target.value }))}
                     placeholder="Opcional"
-                    className="w-full rounded-xl bg-black/50 border border-white/15 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400/60"
+                    className={INPUT_CLASS}
                   />
-                </div>
+                </label>
               </div>
 
               {form.type === 'SERVICE' && (
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+                <label className="block space-y-1.5">
+                  <span className="block text-sm font-bold text-foreground">
                     Duración estimada (minutos)
-                  </label>
+                  </span>
                   <input
                     type="number"
                     min="5"
@@ -513,62 +839,55 @@ export function CatalogClient({
                     value={form.durationMinutes}
                     onChange={(e) => setForm((f) => ({ ...f, durationMinutes: e.target.value }))}
                     placeholder="Ej. 45"
-                    className="w-full rounded-xl bg-black/50 border border-white/15 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400/60"
+                    className={INPUT_CLASS}
                   />
-                </div>
+                </label>
               )}
 
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+              <label className="block space-y-1.5">
+                <span className="block text-sm font-bold text-foreground">
                   Descripción / qué incluye
-                </label>
+                </span>
                 <textarea
                   rows={3}
                   maxLength={2000}
                   value={form.description}
                   onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-                  placeholder="Incluye especificaciones, garantía o beneficios clave para la Vendedora IA."
-                  className="w-full rounded-xl bg-black/50 border border-white/15 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400/60 resize-none"
+                  placeholder="Incluye especificaciones, garantía o beneficios clave para la vendedora IA."
+                  className={`${INPUT_CLASS} min-h-24 resize-none`}
                 />
-              </div>
+              </label>
 
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
-                  URLs de fotos (una por línea, opcional)
-                </label>
-                <textarea
-                  rows={2}
-                  value={form.imageUrlsText}
-                  onChange={(e) => setForm((f) => ({ ...f, imageUrlsText: e.target.value }))}
-                  placeholder="https://..."
-                  className="w-full rounded-xl bg-black/50 border border-white/15 px-3.5 py-2 text-xs text-white font-mono focus:outline-none focus:border-cyan-400/60 resize-none"
-                />
-              </div>
+              <CatalogImageGalleryInput
+                value={form.imageUrls}
+                onChange={(nextUrls) => setForm((f) => ({ ...f, imageUrls: nextUrls }))}
+                disabled={saving}
+              />
 
-              <label className="flex items-center gap-2.5 text-xs text-zinc-300 cursor-pointer">
+              <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-medium text-foreground">
                 <input
                   type="checkbox"
                   checked={form.isActive}
                   onChange={(e) => setForm((f) => ({ ...f, isActive: e.target.checked }))}
-                  className="rounded border-white/20 accent-cyan-500"
+                  className="size-5 rounded border-line accent-accent"
                 />
                 Visible y disponible para ventas / IA
               </label>
 
-              <div className="flex justify-end gap-2.5 pt-3 border-t border-white/10">
+              <div className="flex flex-col-reverse gap-2.5 border-t border-line pt-4 sm:flex-row sm:justify-end">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-white/15 text-xs font-medium text-zinc-300 hover:bg-white/5 cursor-pointer"
+                  className="bz-press inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full border border-line bg-raised px-5 text-sm font-bold text-foreground"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                  className="bz-press inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-foreground px-6 text-sm font-extrabold text-background disabled:opacity-50"
                 >
-                  {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  {saving && <Loader2 className="size-4 animate-spin" aria-hidden />}
                   {form.id ? 'Guardar cambios' : 'Agregar'}
                 </button>
               </div>

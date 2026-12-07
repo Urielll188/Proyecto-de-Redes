@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useMemo, useState } from 'react'
+import React, { useMemo, useState, type CSSProperties } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import type { ContactSource, ContactStage, MessageAuthor, MessageDirection } from '@prisma/client'
@@ -10,6 +10,8 @@ import {
   Building2,
   Edit3,
   Hand,
+  Kanban,
+  List,
   Loader2,
   MapPin,
   MessageSquare,
@@ -30,6 +32,8 @@ import {
   MESSAGE_AUTHOR_LABELS,
   needsHumanAttention,
 } from '@/lib/crm/contacts'
+import { SalesPipeline } from '@/components/dashboard/pipeline/SalesPipeline'
+import { formatContactHandle } from '@/lib/meta/parse'
 
 export interface SerializedContact {
   id: string
@@ -78,14 +82,17 @@ interface ContactsClientProps {
   initialContacts: SerializedContact[]
 }
 
-const STAGE_STYLE: Record<ContactStage, string> = {
-  NUEVO: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
-  CONTACTADO: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
-  INTERESADO: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
-  NEGOCIANDO: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
-  CLIENTE: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
-  PERDIDO: 'bg-zinc-700/40 text-zinc-400 border-zinc-600/40',
+const STAGE_COLORS: Record<ContactStage, string> = {
+  NUEVO: '#eba463',
+  CONTACTADO: '#b9a4ff',
+  INTERESADO: '#ffd36b',
+  NEGOCIANDO: '#7c5cff',
+  CLIENTE: '#5eead4',
+  PERDIDO: '#ff5fa2',
 }
+
+const INPUT_CLASS =
+  'min-h-11 w-full rounded-[16px] border border-line bg-raised px-3.5 py-2 text-base text-foreground placeholder:text-muted focus:border-accent focus:outline-none disabled:opacity-50 sm:text-sm'
 
 interface ContactFormState {
   id?: string
@@ -109,6 +116,7 @@ export function ContactsClient({
 }: ContactsClientProps) {
   const router = useRouter()
   const [contacts, setContacts] = useState<SerializedContact[]>(initialContacts)
+  const [viewMode, setViewMode] = useState<'list' | 'pipeline'>('list')
   const [search, setSearch] = useState('')
   const [stageFilter, setStageFilter] = useState<ContactStage | 'ALL'>('ALL')
   const [sourceFilter, setSourceFilter] = useState<ContactSource | 'ALL'>('ALL')
@@ -149,7 +157,7 @@ export function ContactsClient({
     const q = search.trim().toLowerCase()
     const qDigits = q.replace(/\D/g, '')
     return contacts.filter((c) => {
-      if (stageFilter !== 'ALL' && c.stage !== stageFilter) return false
+      if (viewMode === 'list' && stageFilter !== 'ALL' && c.stage !== stageFilter) return false
       if (sourceFilter !== 'ALL' && c.source !== sourceFilter) return false
       if (onlyOptedOut && !c.optedOut) return false
       if (
@@ -172,7 +180,7 @@ export function ContactsClient({
         c.phone.includes(q)
       )
     })
-  }, [contacts, search, stageFilter, sourceFilter, onlyOptedOut, onlyNeedsHuman])
+  }, [contacts, viewMode, search, stageFilter, sourceFilter, onlyOptedOut, onlyNeedsHuman])
 
   const openCreate = () => {
     setForm(emptyForm())
@@ -324,7 +332,7 @@ export function ContactsClient({
   }
 
   const handleDelete = async (contact: SerializedContact) => {
-    const label = contact.name || contact.companyName || `+${contact.phone}`
+    const label = contact.name || contact.companyName || formatContactHandle(contact.phone)
     if (!window.confirm(`¿Eliminar a ${label} del CRM?`)) return
     setBusyId(contact.id)
     try {
@@ -344,350 +352,449 @@ export function ContactsClient({
     }
   }
 
+  const needsHumanCount = contacts.filter((c) =>
+    needsHumanAttention({
+      aiEnabled: c.aiEnabled,
+      lastMessageDirection: c.lastMessage?.direction ?? null,
+    })
+  ).length
+
   return (
-    <div className="space-y-6 pb-10">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-400">
-            CRM de {businessName}
-          </p>
-          <h1 className="text-2xl sm:text-3xl font-bold text-white mt-1">
-            Contactos y prospectos
+    <div className="mx-auto max-w-6xl space-y-6">
+      {/* Encabezado */}
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <p className="text-sm text-muted">Clientes de {businessName}</p>
+          <h1 className="font-display text-[32px] font-extrabold leading-tight tracking-[-0.035em] text-foreground sm:text-[38px]">
+            Contactos y embudo
           </h1>
-          <p className="text-sm text-zinc-400 mt-1">
-            Leads entrantes por WhatsApp, prospectos del Cazador y clientes registrados manualmente.
+          <p className="mt-1 text-sm text-muted">
+            Leads entrantes por WhatsApp, Messenger e Instagram, prospectos del Cazador y clientes registrados.
           </p>
         </div>
 
-        {canEdit && (
-          <button
-            type="button"
-            onClick={openCreate}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white text-sm font-semibold shadow-lg shadow-cyan-500/20 cursor-pointer shrink-0"
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div
+            role="tablist"
+            aria-label="Vista de contactos"
+            className="grid w-full grid-cols-2 rounded-full border border-line bg-surface p-1 sm:inline-flex sm:w-auto"
           >
-            <Plus className="w-4 h-4" />
-            Nuevo contacto
-          </button>
-        )}
-      </div>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === 'list'}
+              onClick={() => setViewMode('list')}
+              className={`bz-press inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-4 text-xs font-bold transition-colors ${
+                viewMode === 'list'
+                  ? 'bg-foreground text-background'
+                  : 'text-muted hover:text-foreground'
+              }`}
+            >
+              <List className="size-4" aria-hidden />
+              Lista
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === 'pipeline'}
+              onClick={() => setViewMode('pipeline')}
+              className={`bz-press inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-4 text-xs font-bold transition-colors ${
+                viewMode === 'pipeline'
+                  ? 'bg-foreground text-background'
+                  : 'text-muted hover:text-foreground'
+              }`}
+            >
+              <Kanban className="size-4" aria-hidden />
+              Embudo
+            </button>
+          </div>
 
-      {/* Pipeline KPIs por etapa */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2.5">
-        <button
-          type="button"
-          onClick={() => setStageFilter('ALL')}
-          className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-            stageFilter === 'ALL'
-              ? 'bg-cyan-500/15 border-cyan-500/40'
-              : 'bg-white/[0.03] border-white/10 hover:border-white/20'
-          }`}
-        >
-          <p className="text-[11px] text-zinc-400">Todos</p>
-          <p className="text-xl font-black text-white mt-0.5">{contacts.length}</p>
-        </button>
+          {canEdit && (
+            <button
+              type="button"
+              onClick={openCreate}
+              className="bz-press inline-flex min-h-12 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full bg-foreground px-5 text-sm font-extrabold text-background"
+            >
+              <Plus className="size-4" aria-hidden />
+              Nuevo contacto
+            </button>
+          )}
+        </div>
+      </header>
 
-        {CONTACT_STAGES.map((stage) => (
+      {/* KPIs por etapa (vista Lista) */}
+      {viewMode === 'list' && (
+        <div className="bz-stagger grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-7">
           <button
-            key={stage}
             type="button"
-            onClick={() => setStageFilter(stageFilter === stage ? 'ALL' : stage)}
-            className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-              stageFilter === stage
-                ? 'bg-cyan-500/15 border-cyan-500/40'
-                : 'bg-white/[0.03] border-white/10 hover:border-white/20'
+            onClick={() => setStageFilter('ALL')}
+            className={`bz-press cursor-pointer rounded-[22px] border p-3.5 text-left transition-colors ${
+              stageFilter === 'ALL'
+                ? 'border-transparent bg-foreground text-background'
+                : 'border-line bg-surface/90 text-foreground hover:border-accent/50'
             }`}
           >
-            <p className="text-[11px] text-zinc-400 truncate">{CONTACT_STAGE_LABELS[stage]}</p>
-            <p className="text-xl font-black text-white mt-0.5">{countsByStage[stage]}</p>
+            <p className={`text-xs font-semibold ${stageFilter === 'ALL' ? 'opacity-75' : 'text-muted'}`}>
+              Todos
+            </p>
+            <p className="mt-1 font-display text-2xl font-extrabold tabular-nums">{contacts.length}</p>
           </button>
-        ))}
-      </div>
 
-      {/* Barra de búsqueda y filtros */}
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          {CONTACT_STAGES.map((stage) => {
+            const active = stageFilter === stage
+            return (
+              <button
+                key={stage}
+                type="button"
+                onClick={() => setStageFilter(active ? 'ALL' : stage)}
+                className={`bz-press cursor-pointer rounded-[22px] border p-3.5 text-left transition-colors ${
+                  active
+                    ? 'border-transparent bg-foreground text-background'
+                    : 'border-line bg-surface/90 text-foreground hover:border-accent/50'
+                }`}
+              >
+                <p
+                  className={`truncate text-xs font-semibold ${active ? 'opacity-75' : 'text-muted'}`}
+                >
+                  {CONTACT_STAGE_LABELS[stage]}
+                </p>
+                <p className="mt-1 font-display text-2xl font-extrabold tabular-nums">
+                  {countsByStage[stage]}
+                </p>
+              </button>
+            )
+          })}
+        </div>
+      )}
+
+      {/* Búsqueda y filtros */}
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+        <div className="relative min-w-0 flex-1">
+          <Search
+            className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted"
+            aria-hidden
+          />
           <input
-            type="text"
+            type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar por nombre, negocio, teléfono, zona o etiqueta..."
-            className="w-full rounded-xl bg-white/[0.03] border border-white/10 pl-10 pr-4 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-cyan-400/60"
+            aria-label="Buscar contactos"
+            className="min-h-12 w-full rounded-full border border-line bg-surface pl-11 pr-4 text-sm text-foreground placeholder:text-muted focus:border-accent focus:outline-none"
           />
         </div>
+
         <select
           value={sourceFilter}
           onChange={(e) => setSourceFilter(e.target.value as ContactSource | 'ALL')}
-          className="rounded-xl bg-black/60 border border-white/15 px-3.5 py-2.5 text-xs text-zinc-200 focus:outline-none focus:border-cyan-400/60"
+          aria-label="Filtrar por origen"
+          className="min-h-12 rounded-full border border-line bg-surface px-4 text-xs font-bold text-foreground focus:border-accent focus:outline-none"
         >
-          <option value="ALL" className="bg-zinc-900">
-            Todos los orígenes
-          </option>
-          <option value="ENTRANTE" className="bg-zinc-900">
-            WhatsApp entrante
-          </option>
-          <option value="CAZADOR" className="bg-zinc-900">
-            Cazador
-          </option>
-          <option value="MANUAL" className="bg-zinc-900">
-            Manual
-          </option>
+          <option value="ALL">Todos los orígenes</option>
+          <option value="ENTRANTE">WhatsApp entrante</option>
+          <option value="CAZADOR">Cazador</option>
+          <option value="MANUAL">Manual</option>
         </select>
+
         <button
           type="button"
           onClick={() => setOnlyNeedsHuman((v) => !v)}
-          className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl border text-xs font-medium cursor-pointer transition-colors ${
+          className={`bz-press inline-flex min-h-12 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-4 text-xs font-bold transition-colors ${
             onlyNeedsHuman
-              ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
-              : 'bg-white/[0.03] border-white/10 text-zinc-400 hover:text-zinc-200'
+              ? 'bz-tint border-transparent'
+              : 'border-line bg-surface text-muted hover:text-foreground'
           }`}
+          style={onlyNeedsHuman ? ({ '--c': '#ffd36b' } as CSSProperties) : undefined}
         >
-          <Hand className="w-3.5 h-3.5" />
-          Requieren persona (
-          {
-            contacts.filter((c) =>
-              needsHumanAttention({
-                aiEnabled: c.aiEnabled,
-                lastMessageDirection: c.lastMessage?.direction ?? null,
-              })
-            ).length
-          }
-          )
+          <Hand className="size-3.5" aria-hidden />
+          Requieren persona ({needsHumanCount})
         </button>
+
         <button
           type="button"
           onClick={() => setOnlyOptedOut((v) => !v)}
-          className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl border text-xs font-medium cursor-pointer transition-colors ${
+          className={`bz-press inline-flex min-h-12 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-4 text-xs font-bold transition-colors ${
             onlyOptedOut
-              ? 'bg-red-500/15 border-red-500/40 text-red-300'
-              : 'bg-white/[0.03] border-white/10 text-zinc-400 hover:text-zinc-200'
+              ? 'bz-tint border-transparent'
+              : 'border-line bg-surface text-muted hover:text-foreground'
           }`}
+          style={onlyOptedOut ? ({ '--c': '#ff5fa2' } as CSSProperties) : undefined}
         >
-          <Ban className="w-3.5 h-3.5" />
+          <Ban className="size-3.5" aria-hidden />
           BAJA ({contacts.filter((c) => c.optedOut).length})
         </button>
       </div>
 
-      {/* Lista de contactos */}
-      {filtered.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-white/15 bg-white/[0.02] p-12 text-center space-y-3">
-          <Users className="w-10 h-10 text-zinc-600 mx-auto" />
-          <p className="text-base font-semibold text-white">
+      {/* Lista o Embudo */}
+      {viewMode === 'pipeline' ? (
+        <SalesPipeline
+          contacts={filtered}
+          canEdit={canEdit}
+          busyId={busyId}
+          onChangeStage={handleStageQuickChange}
+          onEditContact={openEdit}
+        />
+      ) : filtered.length === 0 ? (
+        <section className="bz-enter rounded-[28px] border border-dashed border-line bg-surface/90 px-6 py-12 text-center">
+          <div
+            className="bz-tint mx-auto mb-4 grid size-14 place-items-center rounded-[20px]"
+            style={{ '--c': '#b9a4ff' } as CSSProperties}
+          >
+            <Users className="size-7" aria-hidden />
+          </div>
+          <p className="font-display text-xl font-extrabold text-foreground">
             {contacts.length === 0 ? 'Todavía no hay contactos en este negocio' : 'Sin coincidencias'}
           </p>
-          <p className="text-xs text-zinc-400 max-w-md mx-auto">
+          <p className="mx-auto mt-2 max-w-md text-sm text-muted">
             En cuanto alguien escriba a tu WhatsApp conectado o agregues un cliente manualmente, aparecerá aquí con su historial y etapa.
           </p>
-        </div>
+        </section>
       ) : (
-        <div className="rounded-2xl border border-white/10 bg-white/[0.02] divide-y divide-white/10 overflow-hidden">
-          {filtered.map((contact) => (
-            <div
-              key={contact.id}
-              className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-white/[0.02] transition-colors"
-            >
-              <div className="space-y-1.5 min-w-0 flex-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-sm font-bold text-white truncate">
-                    {contact.name || contact.companyName || `+${contact.phone}`}
-                  </h2>
-                  {contact.companyName && contact.name && (
-                    <span className="inline-flex items-center gap-1 text-xs text-zinc-400">
-                      <Building2 className="w-3 h-3" />
-                      {contact.companyName}
-                    </span>
-                  )}
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-zinc-300">
-                    {CONTACT_SOURCE_LABELS[contact.source]}
-                  </span>
-                  {contact.optedOut && (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-500/20 text-red-300 border border-red-500/35">
-                      <Ban className="w-3 h-3" />
-                      BAJA — No escribir
-                    </span>
-                  )}
-                  {needsHumanAttention({
-                    aiEnabled: contact.aiEnabled,
-                    lastMessageDirection: contact.lastMessage?.direction ?? null,
-                  }) ? (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/25 text-amber-200 border border-amber-400/50">
-                      <Hand className="w-3 h-3" />
-                      Esperando respuesta humana
-                    </span>
-                  ) : contact.aiEnabled === false ? (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
-                      <Hand className="w-3 h-3" />
-                      Atiende humano
-                    </span>
-                  ) : null}
-                  {extractAiAlert(contact.notes) === 'READY_TO_CLOSE' && (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-                      Listo para cerrar
-                    </span>
-                  )}
-                  {extractAiAlert(contact.notes) === 'HANDOFF' && (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/40">
-                      Pasado a humano
-                    </span>
-                  )}
-                </div>
+        <div className="bz-stagger space-y-3">
+          {filtered.map((contact) => {
+            const waitingHuman = needsHumanAttention({
+              aiEnabled: contact.aiEnabled,
+              lastMessageDirection: contact.lastMessage?.direction ?? null,
+            })
+            const aiAlert = extractAiAlert(contact.notes)
 
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-400">
-                  <span className="inline-flex items-center gap-1 font-mono text-zinc-300">
-                    <Phone className="w-3 h-3 text-emerald-400" />
-                    +{contact.phone}
-                  </span>
-                  {contact.area && (
-                    <span className="inline-flex items-center gap-1">
-                      <MapPin className="w-3 h-3 text-zinc-500" />
-                      {contact.area}
-                    </span>
-                  )}
-                  {contact.assignedTo && (
-                    <span className="inline-flex items-center gap-1 text-cyan-300">
-                      <UserCheck className="w-3 h-3" />
-                      {contact.assignedTo.user.name || contact.assignedTo.user.email}
-                    </span>
-                  )}
-                  {contact._count.conversations > 0 && (
-                    <span className="inline-flex items-center gap-1 text-emerald-400">
-                      <MessageSquare className="w-3 h-3" />
-                      {contact._count.conversations} chat
-                    </span>
-                  )}
-                </div>
-
-                {contact.lastMessage?.body && (
-                  <p className="text-xs text-zinc-300/90 line-clamp-1">
-                    <span className="text-[10px] font-semibold uppercase tracking-wide text-zinc-500 mr-1.5">
-                      {MESSAGE_AUTHOR_LABELS[contact.lastMessage.author]}:
-                    </span>
-                    {contact.lastMessage.body}
-                  </p>
-                )}
-
-                {contact.notes && (
-                  <p className="text-xs text-zinc-500 line-clamp-1">{contact.notes}</p>
-                )}
-
-                {contact.tags.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    {contact.tags.map((tag) => (
-                      <span
-                        key={tag}
-                        className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-cyan-500/10 text-cyan-300 border border-cyan-500/20"
-                      >
-                        <Tag className="w-2.5 h-2.5" />
-                        {tag}
+            return (
+              <article
+                key={contact.id}
+                className="flex flex-col justify-between gap-4 rounded-[28px] border border-line bg-surface/90 p-[18px] lg:flex-row lg:items-center"
+              >
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="truncate font-display text-base font-extrabold text-foreground">
+                      {contact.name || contact.companyName || formatContactHandle(contact.phone)}
+                    </h2>
+                    {contact.companyName && contact.name && (
+                      <span className="inline-flex items-center gap-1 text-xs text-muted">
+                        <Building2 className="size-3" aria-hidden />
+                        {contact.companyName}
                       </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
-                {canEdit && contact.aiEnabled !== null && (
-                  <button
-                    type="button"
-                    disabled={busyId === contact.id}
-                    onClick={() => handleToggleAi(contact)}
-                    className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold cursor-pointer transition-colors disabled:opacity-50 ${
-                      contact.aiEnabled
-                        ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/20'
-                        : 'bg-amber-500/15 border-amber-500/35 text-amber-300 hover:bg-amber-500/25'
-                    }`}
-                    title={
-                      contact.aiEnabled
-                        ? 'Pausar IA y atender como humano'
-                        : 'Reactivar Vendedora IA en este chat'
-                    }
-                  >
-                    {contact.aiEnabled ? (
-                      <>
-                        <Bot className="w-3.5 h-3.5" />
-                        IA activa
-                      </>
-                    ) : (
-                      <>
-                        <Hand className="w-3.5 h-3.5" />
-                        Reactivar IA
-                      </>
                     )}
-                  </button>
-                )}
-                {canEdit ? (
-                  <select
-                    value={contact.stage}
-                    disabled={busyId === contact.id}
-                    onChange={(e) =>
-                      handleStageQuickChange(contact, e.target.value as ContactStage)
-                    }
-                    className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold focus:outline-none cursor-pointer ${STAGE_STYLE[contact.stage]}`}
-                  >
-                    {CONTACT_STAGES.map((st) => (
-                      <option key={st} value={st} className="bg-zinc-900 text-zinc-100">
-                        {CONTACT_STAGE_LABELS[st]}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <span
-                    className={`rounded-lg border px-2.5 py-1 text-xs font-semibold ${STAGE_STYLE[contact.stage]}`}
-                  >
-                    {CONTACT_STAGE_LABELS[contact.stage]}
-                  </span>
-                )}
+                    <span className="rounded-full border border-line bg-raised px-2.5 py-0.5 text-[11px] font-bold text-muted">
+                      {CONTACT_SOURCE_LABELS[contact.source]}
+                    </span>
+                    {contact.optedOut && (
+                      <span
+                        className="bz-tint inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold"
+                        style={{ '--c': '#ff5fa2' } as CSSProperties}
+                      >
+                        <Ban className="size-3" aria-hidden />
+                        BAJA — No escribir
+                      </span>
+                    )}
+                    {waitingHuman ? (
+                      <span
+                        className="bz-tint inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold"
+                        style={{ '--c': '#ffd36b' } as CSSProperties}
+                      >
+                        <Hand className="size-3" aria-hidden />
+                        Esperando persona
+                      </span>
+                    ) : contact.aiEnabled === false ? (
+                      <span
+                        className="bz-tint inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold"
+                        style={{ '--c': '#eba463' } as CSSProperties}
+                      >
+                        <Hand className="size-3" aria-hidden />
+                        Atiende persona
+                      </span>
+                    ) : null}
+                    {aiAlert === 'READY_TO_CLOSE' && (
+                      <span
+                        className="bz-tint rounded-full px-2.5 py-0.5 text-[11px] font-bold"
+                        style={{ '--c': '#d4ff3a' } as CSSProperties}
+                      >
+                        Listo para cerrar
+                      </span>
+                    )}
+                    {aiAlert === 'HANDOFF' && (
+                      <span
+                        className="bz-tint rounded-full px-2.5 py-0.5 text-[11px] font-bold"
+                        style={{ '--c': '#b9a4ff' } as CSSProperties}
+                      >
+                        Pasado a humano
+                      </span>
+                    )}
+                  </div>
 
-                {canEdit && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => openEdit(contact)}
-                      className="p-2 rounded-lg text-zinc-400 hover:text-cyan-300 hover:bg-white/5 cursor-pointer"
-                      title="Editar contacto"
-                    >
-                      <Edit3 className="w-4 h-4" />
-                    </button>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
+                    <span className="inline-flex items-center gap-1 font-mono text-foreground/85">
+                      <Phone className="size-3 text-accent" aria-hidden />
+                      {formatContactHandle(contact.phone)}
+                    </span>
+                    {contact.area && (
+                      <span className="inline-flex items-center gap-1">
+                        <MapPin className="size-3" aria-hidden />
+                        {contact.area}
+                      </span>
+                    )}
+                    {contact.assignedTo && (
+                      <span className="inline-flex items-center gap-1 font-semibold text-accent">
+                        <UserCheck className="size-3" aria-hidden />
+                        {contact.assignedTo.user.name || contact.assignedTo.user.email}
+                      </span>
+                    )}
+                    {contact._count.conversations > 0 && (
+                      <span className="inline-flex items-center gap-1 font-semibold text-foreground">
+                        <MessageSquare className="size-3 text-accent" aria-hidden />
+                        {contact._count.conversations} chat
+                      </span>
+                    )}
+                  </div>
+
+                  {contact.lastMessage?.body && (
+                    <p className="line-clamp-1 text-xs text-foreground/85">
+                      <span className="mr-1.5 font-bold text-muted">
+                        {MESSAGE_AUTHOR_LABELS[contact.lastMessage.author]}:
+                      </span>
+                      {contact.lastMessage.body}
+                    </p>
+                  )}
+
+                  {contact.notes && (
+                    <p className="line-clamp-1 text-xs text-muted">{contact.notes}</p>
+                  )}
+
+                  {contact.tags.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-0.5">
+                      {contact.tags.map((tag) => (
+                        <span
+                          key={tag}
+                          className="bz-tint inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold"
+                          style={{ '--c': '#5eead4' } as CSSProperties}
+                        >
+                          <Tag className="size-2.5" aria-hidden />
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  {canEdit && contact.aiEnabled !== null && (
                     <button
                       type="button"
                       disabled={busyId === contact.id}
-                      onClick={() => handleDelete(contact)}
-                      className="p-2 rounded-lg text-zinc-400 hover:text-red-400 hover:bg-red-500/10 cursor-pointer disabled:opacity-50"
-                      title="Eliminar"
+                      onClick={() => void handleToggleAi(contact)}
+                      className="bz-tint bz-press inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-bold disabled:opacity-40"
+                      style={
+                        {
+                          '--c': contact.aiEnabled ? '#5eead4' : '#ffd36b',
+                        } as CSSProperties
+                      }
+                      title={
+                        contact.aiEnabled
+                          ? 'Pausar IA y atender como humano'
+                          : 'Reactivar Vendedora IA en este chat'
+                      }
                     >
-                      <Trash2 className="w-4 h-4" />
+                      {contact.aiEnabled ? (
+                        <>
+                          <Bot className="size-3.5" aria-hidden />
+                          IA activa
+                        </>
+                      ) : (
+                        <>
+                          <Hand className="size-3.5" aria-hidden />
+                          Reactivar IA
+                        </>
+                      )}
                     </button>
-                  </>
-                )}
-              </div>
-            </div>
-          ))}
+                  )}
+
+                  {canEdit ? (
+                    <select
+                      value={contact.stage}
+                      disabled={busyId === contact.id}
+                      onChange={(e) =>
+                        void handleStageQuickChange(contact, e.target.value as ContactStage)
+                      }
+                      aria-label={`Etapa de ${contact.name || contact.phone}`}
+                      className="bz-tint min-h-11 cursor-pointer rounded-full px-3.5 text-xs font-bold focus:outline-none"
+                      style={{ '--c': STAGE_COLORS[contact.stage] } as CSSProperties}
+                    >
+                      {CONTACT_STAGES.map((st) => (
+                        <option key={st} value={st} className="bg-surface text-foreground">
+                          {CONTACT_STAGE_LABELS[st]}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <span
+                      className="bz-tint inline-flex min-h-9 items-center rounded-full px-3 text-xs font-bold"
+                      style={{ '--c': STAGE_COLORS[contact.stage] } as CSSProperties}
+                    >
+                      {CONTACT_STAGE_LABELS[contact.stage]}
+                    </span>
+                  )}
+
+                  {canEdit && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => openEdit(contact)}
+                        aria-label="Editar contacto"
+                        className="bz-press inline-flex size-11 cursor-pointer items-center justify-center rounded-full border border-line bg-raised text-foreground"
+                      >
+                        <Edit3 className="size-4" aria-hidden />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyId === contact.id}
+                        onClick={() => void handleDelete(contact)}
+                        aria-label="Eliminar contacto"
+                        className="bz-tint bz-press inline-flex size-11 cursor-pointer items-center justify-center rounded-full disabled:opacity-40"
+                        style={{ '--c': '#ff5fa2' } as CSSProperties}
+                      >
+                        <Trash2 className="size-4" aria-hidden />
+                      </button>
+                    </>
+                  )}
+                </div>
+              </article>
+            )
+          })}
         </div>
       )}
 
-      {/* Modal Crear / Editar Contacto */}
+      {/* Hoja / Modal Crear o Editar Contacto */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-white/15 bg-[#0b0b10] p-6 space-y-5 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-white">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-background/75 backdrop-blur-md sm:items-center sm:p-5">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={form.id ? 'Editar contacto' : 'Nuevo contacto'}
+            className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-[32px] border border-line bg-surface shadow-2xl [animation:bz-sheet_.45s_cubic-bezier(.34,1.35,.5,1)_both] sm:rounded-[32px]"
+          >
+            <div className="mx-auto mt-2.5 h-1.5 w-12 shrink-0 rounded-full bg-line sm:hidden" aria-hidden />
+
+            <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
+              <h2 className="font-display text-xl font-extrabold text-foreground">
                 {form.id ? 'Editar contacto' : 'Nuevo contacto'}
               </h2>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="p-1.5 text-zinc-400 hover:text-white rounded-lg hover:bg-white/5 cursor-pointer"
+                aria-label="Cerrar"
+                className="bz-press inline-flex size-11 cursor-pointer items-center justify-center rounded-full border border-line bg-raised text-foreground"
               >
-                <X className="w-5 h-5" />
+                <X className="size-5" aria-hidden />
               </button>
             </div>
 
-            <form onSubmit={handleSave} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+            <form
+              onSubmit={handleSave}
+              className="flex-1 space-y-4 overflow-y-auto p-5 pb-[max(24px,env(safe-area-inset-bottom))]"
+            >
+              <label className="block space-y-1.5">
+                <span className="block text-sm font-bold text-foreground">
                   Teléfono WhatsApp (con código de país) *
-                </label>
+                </span>
                 <input
                   type="tel"
                   required
@@ -695,160 +802,144 @@ export function ContactsClient({
                   value={form.phone}
                   onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
                   placeholder="52 1 55 1234 5678"
-                  className="w-full rounded-xl bg-black/50 border border-white/15 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400/60 disabled:opacity-50"
+                  className={INPUT_CLASS}
                 />
-              </div>
+              </label>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
-                    Nombre
-                  </label>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label className="block space-y-1.5">
+                  <span className="block text-sm font-bold text-foreground">Nombre</span>
                   <input
                     type="text"
                     maxLength={120}
                     value={form.name}
                     onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                     placeholder="Nombre del contacto"
-                    className="w-full rounded-xl bg-black/50 border border-white/15 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400/60"
+                    className={INPUT_CLASS}
                   />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
-                    Negocio / Empresa
-                  </label>
+                </label>
+                <label className="block space-y-1.5">
+                  <span className="block text-sm font-bold text-foreground">Negocio / Empresa</span>
                   <input
                     type="text"
                     maxLength={120}
                     value={form.companyName}
                     onChange={(e) => setForm((f) => ({ ...f, companyName: e.target.value }))}
                     placeholder="Opcional"
-                    className="w-full rounded-xl bg-black/50 border border-white/15 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400/60"
+                    className={INPUT_CLASS}
                   />
-                </div>
+                </label>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
-                    Etapa
-                  </label>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label className="block space-y-1.5">
+                  <span className="block text-sm font-bold text-foreground">Etapa</span>
                   <select
                     value={form.stage}
                     onChange={(e) => setForm((f) => ({ ...f, stage: e.target.value as ContactStage }))}
-                    className="w-full rounded-xl bg-black/60 border border-white/15 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400/60"
+                    className={INPUT_CLASS}
                   >
                     {CONTACT_STAGES.map((st) => (
-                      <option key={st} value={st} className="bg-zinc-900">
+                      <option key={st} value={st}>
                         {CONTACT_STAGE_LABELS[st]}
                       </option>
                     ))}
                   </select>
-                </div>
+                </label>
 
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
-                    Responsable
-                  </label>
+                <label className="block space-y-1.5">
+                  <span className="block text-sm font-bold text-foreground">Responsable</span>
                   <select
                     value={form.assignedToId}
                     onChange={(e) => setForm((f) => ({ ...f, assignedToId: e.target.value }))}
-                    className="w-full rounded-xl bg-black/60 border border-white/15 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400/60"
+                    className={INPUT_CLASS}
                   >
-                    <option value="" className="bg-zinc-900">
-                      Sin asignar
-                    </option>
+                    <option value="">Sin asignar</option>
                     {members.map((m) => (
-                      <option key={m.id} value={m.id} className="bg-zinc-900">
+                      <option key={m.id} value={m.id}>
                         {m.label}
                       </option>
                     ))}
                   </select>
-                </div>
+                </label>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
-                    Zona / Ciudad
-                  </label>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label className="block space-y-1.5">
+                  <span className="block text-sm font-bold text-foreground">Zona / Ciudad</span>
                   <input
                     type="text"
                     maxLength={80}
                     value={form.area}
                     onChange={(e) => setForm((f) => ({ ...f, area: e.target.value }))}
                     placeholder="Ej. CDMX Sur"
-                    className="w-full rounded-xl bg-black/50 border border-white/15 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400/60"
+                    className={INPUT_CLASS}
                   />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+                </label>
+                <label className="block space-y-1.5">
+                  <span className="block text-sm font-bold text-foreground">
                     Etiquetas (coma-separadas)
-                  </label>
+                  </span>
                   <input
                     type="text"
                     value={form.tagsText}
                     onChange={(e) => setForm((f) => ({ ...f, tagsText: e.target.value }))}
                     placeholder="vip, mayoreo, urgente"
-                    className="w-full rounded-xl bg-black/50 border border-white/15 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400/60"
+                    className={INPUT_CLASS}
                   />
-                </div>
+                </label>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
-                  Dirección
-                </label>
+              <label className="block space-y-1.5">
+                <span className="block text-sm font-bold text-foreground">Dirección</span>
                 <input
                   type="text"
                   maxLength={240}
                   value={form.address}
                   onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
                   placeholder="Opcional"
-                  className="w-full rounded-xl bg-black/50 border border-white/15 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400/60"
+                  className={INPUT_CLASS}
                 />
-              </div>
+              </label>
 
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
-                  Notas
-                </label>
+              <label className="block space-y-1.5">
+                <span className="block text-sm font-bold text-foreground">Notas</span>
                 <textarea
                   rows={3}
                   maxLength={3000}
                   value={form.notes}
                   onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
                   placeholder="Contexto de la negociación, pedido o seguimiento..."
-                  className="w-full rounded-xl bg-black/50 border border-white/15 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400/60 resize-none"
+                  className={`${INPUT_CLASS} min-h-24 resize-none`}
                 />
-              </div>
+              </label>
 
               {form.id && (
-                <label className="flex items-center gap-2.5 text-xs text-red-300 cursor-pointer pt-1">
+                <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-xs font-bold text-pink">
                   <input
                     type="checkbox"
                     checked={form.optedOut}
                     onChange={(e) => setForm((f) => ({ ...f, optedOut: e.target.checked }))}
-                    className="rounded border-red-500/40 accent-red-500"
+                    className="size-5 rounded border-line accent-pink"
                   />
                   Marcado como BAJA (no volver a enviar mensajes automáticos)
                 </label>
               )}
 
-              <div className="flex justify-end gap-2.5 pt-3 border-t border-white/10">
+              <div className="flex flex-col-reverse gap-2.5 border-t border-line pt-4 sm:flex-row sm:justify-end">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-white/15 text-xs font-medium text-zinc-300 hover:bg-white/5 cursor-pointer"
+                  className="bz-press inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full border border-line bg-raised px-5 text-sm font-bold text-foreground"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                  className="bz-press inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-foreground px-6 text-sm font-extrabold text-background disabled:opacity-40"
                 >
-                  {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  {saving && <Loader2 className="size-4 animate-spin" aria-hidden />}
                   {form.id ? 'Guardar cambios' : 'Crear contacto'}
                 </button>
               </div>

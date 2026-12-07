@@ -1,375 +1,442 @@
-'use client';
+import type { CSSProperties } from 'react'
+import { redirect } from 'next/navigation'
+import { deleteDraftAction, generateHuntPlanAction, searchProspectsAction, startCampaignAction, toggleCampaignAction } from '@/app/actions/hunter'
+import { ActionForm } from '@/components/admin/ActionForm'
+import { CopyButton } from '@/components/dashboard/CopyButton'
+import { getBusinessContext } from '@/lib/business/context'
+import { can } from '@/lib/business/permissions'
+import { STATES } from '@/lib/hunter/denue'
+import { readHuntPlan, type HuntPlan } from '@/lib/hunter/plan'
+import { MAX_DAILY, OPT_OUT_LINE } from '@/lib/hunter/run'
+import { prisma } from '@/lib/prisma'
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  Crosshair,
-  MapPin,
-  CheckCircle2,
-  XCircle,
-  MessageCircle,
-  ChevronLeft,
-  ChevronRight,
-  Zap,
-  Map,
-  RefreshCw,
-  Phone,
-  AlertTriangle,
-} from 'lucide-react';
-import { toast } from 'sonner';
-import { fetchVpsGet, fetchVpsPost, ProspectoVps } from '@/lib/vps/types';
+export const dynamic = 'force-dynamic'
 
-const MUNICIPIOS = [
-  'TODOS',
-  'Ecatepec',
-  'Tultitlán',
-  'Coacalco',
-  'Naucalpan',
-  'Tlalnepantla',
-  'Cuautitlán Izcalli',
-  'Atizapán',
-  'Cuautitlán',
-  'Tepotzotlán',
-];
+const STATUS = {
+  BORRADOR: { label: 'Por revisar', color: '#ffd36b' },
+  ACTIVA: { label: 'Escribiendo', color: '#5eead4' },
+  PAUSADA: { label: 'En pausa', color: '#b9a4ff' },
+  TERMINADA: { label: 'Terminada', color: '#eba463' },
+} as const
 
-const PAGE_SIZE = 10;
+const BUYER = {
+  personas: 'Le vendes a personas',
+  negocios: 'Le vendes a negocios',
+  ambos: 'Le vendes a personas y a negocios',
+} as const
 
-export default function CazadorPage() {
-  const [prospectos, setProspectos] = useState<ProspectoVps[]>([]);
-  const [municipio, setMunicipio] = useState<string>('TODOS');
-  const [paginaLote, setPaginaLote] = useState<number>(0);
-  const [telPrueba, setTelPrueba] = useState<string>('');
-  const [loading, setLoading] = useState<boolean>(true);
-  const [cazando, setCazando] = useState<string | null>(null);
-  const [vpsOffline, setVpsOffline] = useState<boolean>(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+const INPUT_CLASS =
+  'min-h-11 w-full rounded-[16px] border border-line bg-raised px-3.5 py-2 text-base text-foreground placeholder:text-muted focus:border-accent focus:outline-none sm:text-sm'
 
-  const cargarDatos = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg(null);
-    const data = await fetchVpsGet('/api/datos_seguros');
-    if (data.vpsOffline || data.ok === false) {
-      setVpsOffline(true);
-      setErrorMsg(data.error || 'Servidor VPS sin conexión.');
-    } else {
-      setVpsOffline(false);
-    }
-    if (Array.isArray(data.prospectos)) {
-      setProspectos(data.prospectos);
-    }
-    setLoading(false);
-  }, []);
+const searchHref = (q: string, m?: string) => `/dashboard/cazador?${new URLSearchParams(m ? { q, m } : { q })}#nueva`
 
-  useEffect(() => {
-    cargarDatos();
-  }, [cargarDatos]);
-
-  const filtrados = useMemo(() => {
-    if (municipio === 'TODOS') return prospectos;
-    return prospectos.filter((p) =>
-      (p.municipio || '').toLowerCase().includes(municipio.toLowerCase())
-    );
-  }, [prospectos, municipio]);
-
-  const totalPaginas = Math.max(1, Math.ceil(filtrados.length / PAGE_SIZE));
-  const paginaActual = Math.min(paginaLote, totalPaginas - 1);
-  const loteVisible = useMemo(() => {
-    const start = paginaActual * PAGE_SIZE;
-    return filtrados.slice(start, start + PAGE_SIZE);
-  }, [filtrados, paginaActual]);
-
-  const handleCazarLote = async (fuente: 'INEGI' | 'APIFY') => {
-    setCazando(fuente);
-    const res = await fetchVpsPost('/api/cazar_lote_10', { municipio, fuente });
-    setCazando(null);
-    if (res.ok === false || res.vpsOffline) {
-      toast.error(res.error || 'No se pudo conectar al VPS para cazar lote.');
-      return;
-    }
-    toast.success(`Lote de 10 prospectos (${fuente}) actualizado.`);
-    await cargarDatos();
-  };
-
-  const handleMarcarMaps = async (
-    telefono: string,
-    estatus: 'ABIERTA_VERIFICADA' | 'CERRADA_DESCARTADA'
-  ) => {
-    // Optimistic update
-    setProspectos((prev) =>
-      prev.map((p) => (p.telefono === telefono ? { ...p, estatus_maps: estatus } : p))
-    );
-    const res = await fetchVpsPost('/api/marcar_maps', {
-      telefono,
-      estatus_maps: estatus,
-    });
-    if (res.ok === false && !res.vpsOffline) {
-      toast.error(res.error || 'Error al actualizar estatus en Maps.');
-      await cargarDatos();
-      return;
-    }
-    toast.success(
-      estatus === 'ABIERTA_VERIFICADA'
-        ? 'Marcada como Abierta Verificada.'
-        : 'Marcada como Cerrada / Descartada.'
-    );
-  };
-
-  const buildWaUrl = (p: ProspectoVps) => {
-    const digitsOverride = telPrueba.replace(/\D/g, '');
-    let destino = (p.telefono || '').replace(/\D/g, '');
-    if (digitsOverride.length === 10) {
-      destino = `52${digitsOverride}`;
-    } else if (digitsOverride.length >= 12) {
-      destino = digitsOverride;
-    } else if (destino.length === 10) {
-      destino = `52${destino}`;
-    }
-
-    const msg = `Hola! Soy de *Mallas Tlaxcalli*. Vimos su tortillería "${p.nombre}" en ${p.municipio}. Tenemos el *Paquete Completo* de malla + bandas en *$1,713 MXN* con envío gratis y pago contra entrega. ¿Le gustaría recibir detalles para su máquina?`;
-    return `https://wa.me/${destino}?text=${encodeURIComponent(msg)}`;
-  };
-
+function PlanCard({ plan }: { plan: HuntPlan | null }) {
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-zinc-800 pb-5">
+    <section className="rounded-[28px] border border-line bg-surface/90 p-[18px] sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2 text-blue-400 text-xs font-semibold uppercase tracking-wider mb-1">
-            <Crosshair className="w-4 h-4" />
-            Módulo 1 • Prospección Automatizada
-          </div>
-          <h1 className="text-2xl font-bold text-white tracking-tight">
-            Cazador DENUE / Apify (Lotes de 10)
-          </h1>
-          <p className="text-sm text-zinc-400 mt-1">
-            Filtra tortillerías por municipio, verifica en Google Maps si operan y envía el pitch por WhatsApp.
+          <h2 className="font-display text-2xl font-extrabold text-foreground">Tu plan de cacería</h2>
+          <p className="mt-1 text-sm text-muted">
+            La IA lee tu negocio y tus productos y te dice a quién buscar y dónde. Cuesta 1 crédito.
           </p>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={cargarDatos}
-            disabled={loading}
-            className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 hover:bg-zinc-800 text-sm transition-colors disabled:opacity-50"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            Actualizar
-          </button>
-          <button
-            onClick={() => handleCazarLote('INEGI')}
-            disabled={cazando !== null}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium transition-colors disabled:opacity-50"
-          >
-            <Zap className="w-4 h-4" />
-            {cazando === 'INEGI' ? 'Cazando...' : '+10 INEGI'}
-          </button>
-          <button
-            onClick={() => handleCazarLote('APIFY')}
-            disabled={cazando !== null}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium transition-colors disabled:opacity-50"
-          >
-            <Map className="w-4 h-4" />
-            {cazando === 'APIFY' ? 'Cazando...' : '+10 Apify Maps'}
-          </button>
-        </div>
+        <ActionForm
+          action={generateHuntPlanAction}
+          submit={plan ? 'Rehacer plan' : 'Crear mi plan con IA'}
+          variant={plan ? 'secondary' : 'primary'}
+        >
+          <span className="sr-only">Plan</span>
+        </ActionForm>
       </div>
 
-      {vpsOffline && (
-        <div className="flex items-start gap-3 p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-200 text-sm">
-          <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+      {plan && (
+        <div className="mt-5 space-y-6">
           <div>
-            <p className="font-semibold">Conexión VPS en espera</p>
-            <p className="text-amber-200/80 text-xs mt-0.5">
-              {errorMsg || 'Configura VPS_API_URL y VPS_API_KEY en el entorno para sincronizar prospectos en vivo.'}
-            </p>
+            <span
+              className="bz-tint inline-flex rounded-full px-3.5 py-1 text-xs font-bold"
+              style={{ '--c': '#5eead4' } as CSSProperties}
+            >
+              {BUYER[plan.buyer]}
+            </span>
+            <p className="mt-2.5 text-sm leading-relaxed text-foreground sm:text-base">{plan.summary}</p>
           </div>
+
+          {plan.missing.length > 0 && (
+            <div
+              className="bz-tint rounded-[22px] p-4"
+              style={{ '--c': '#ffd36b' } as CSSProperties}
+            >
+              <h3 className="font-display text-sm font-extrabold">Para vender mejor, te falta:</h3>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
+                {plan.missing.map((m) => (
+                  <li key={m}>{m}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {plan.facebookGroups.length > 0 && (
+            <section>
+              <h3 className="font-display text-base font-extrabold text-foreground">
+                Grupos de Facebook donde están tus compradores
+              </h3>
+              <p className="mt-1 text-sm text-muted">
+                Únete con tu perfil personal y publica ahí. Toca uno para buscarlo.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {plan.facebookGroups.map((g) => (
+                  <a
+                    key={g}
+                    href={`https://www.facebook.com/search/groups/?q=${encodeURIComponent(g)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="bz-press inline-flex min-h-11 items-center rounded-full border border-line bg-raised px-4 text-sm font-semibold text-foreground hover:border-accent"
+                  >
+                    {g} ↗
+                  </a>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {plan.postIdeas.length > 0 && (
+            <section>
+              <h3 className="font-display text-base font-extrabold text-foreground">
+                Publicaciones listas para Marketplace, grupos o estados
+              </h3>
+              <ul className="mt-3 space-y-3">
+                {plan.postIdeas.map((t) => (
+                  <li
+                    key={t}
+                    className="rounded-[22px] border border-line bg-raised p-4 text-sm leading-relaxed text-foreground"
+                  >
+                    <p className="whitespace-pre-line">{t}</p>
+                    <div className="mt-3">
+                      <CopyButton text={t} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              {plan.hashtags.length > 0 && (
+                <p className="mt-3 text-sm font-medium text-muted">{plan.hashtags.join(' ')}</p>
+              )}
+            </section>
+          )}
+
+          {plan.businesses.length > 0 && (
+            <section>
+              <h3 className="font-display text-base font-extrabold text-foreground">
+                Negocios que te pueden comprar
+              </h3>
+              <ul className="mt-3 space-y-2">
+                {plan.businesses.map((b) => (
+                  <li
+                    key={b.query}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-line bg-raised px-4 py-3"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-display font-bold capitalize text-foreground">
+                        {b.query}
+                      </span>
+                      <span className="text-sm text-muted">{b.why}</span>
+                    </span>
+                    <a
+                      href={searchHref(b.query, b.message)}
+                      className="bz-press inline-flex min-h-11 items-center rounded-full bg-foreground px-5 text-xs font-extrabold text-background"
+                    >
+                      Buscar estos
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {plan.places.length > 0 && (
+            <section>
+              <h3 className="font-display text-base font-extrabold text-foreground">
+                Lugares donde se juntan tus compradores
+              </h3>
+              <p className="mt-1 text-sm text-muted">
+                Para ir en persona, pegar un cartel o proponer una alianza.
+              </p>
+              <ul className="mt-3 space-y-2">
+                {plan.places.map((p) => (
+                  <li
+                    key={p.query}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-line bg-raised px-4 py-3"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-display font-bold capitalize text-foreground">
+                        {p.query}
+                      </span>
+                      <span className="text-sm text-muted">{p.why}</span>
+                    </span>
+                    <a
+                      href={searchHref(p.query)}
+                      className="bz-press inline-flex min-h-11 items-center rounded-full border border-line bg-surface px-4 text-xs font-bold text-foreground hover:border-accent"
+                    >
+                      Ver cuáles hay
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
       )}
+    </section>
+  )
+}
 
-      {/* Filtros y Teléfono de Prueba */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 bg-zinc-900/60 border border-zinc-800 rounded-xl p-4">
-        <div>
-          <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-            Municipio Objetivo
-          </label>
-          <select
-            value={municipio}
-            onChange={(e) => {
-              setMunicipio(e.target.value);
-              setPaginaLote(0);
-            }}
-            className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-100 text-sm focus:outline-none focus:border-blue-500"
+export default async function HunterPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string; m?: string }>
+}) {
+  const params = await searchParams
+  const prefillQuery = typeof params.q === 'string' ? params.q.slice(0, 60) : ''
+  const prefillMessage = typeof params.m === 'string' ? params.m.slice(0, 600) : ''
+  const ctx = await getBusinessContext()
+  if (!ctx) redirect('/onboarding')
+  const { business, role } = ctx
+  if (!business.enabledModules.includes('cazador') || !can(role, 'campaigns.manage')) {
+    return (
+      <section className="mx-auto max-w-4xl rounded-[28px] border border-dashed border-line bg-surface/90 px-6 py-12 text-center">
+        <p className="font-display text-xl font-extrabold text-foreground">
+          El Cazador no está disponible
+        </p>
+        <p className="mx-auto mt-2 max-w-md text-sm text-muted">
+          Enciéndelo en Configuración, o pídeselo al dueño del negocio.
+        </p>
+      </section>
+    )
+  }
+
+  const [campaigns, whatsapp] = await Promise.all([
+    prisma.campaign.findMany({
+      where: { businessId: business.id },
+      orderBy: { createdAt: 'desc' },
+      include: {
+        contacts: {
+          select: {
+            id: true,
+            companyName: true,
+            phone: true,
+            area: true,
+            stage: true,
+            lastInboundAt: true,
+            lastOutboundAt: true,
+          },
+          orderBy: { createdAt: 'asc' },
+        },
+      },
+    }),
+    prisma.whatsappInstance.findUnique({ where: { businessId: business.id }, select: { status: true } }),
+  ])
+  const connected = whatsapp?.status === 'CONECTADO'
+  const plan = readHuntPlan(business.settings)
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-6">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-sm text-muted">Prospección inteligente</p>
+          <h1 className="line-clamp-2 font-display text-[clamp(26px,8vw,38px)] font-extrabold leading-tight tracking-[-0.035em] text-foreground">
+            Cazador
+          </h1>
+          <p className="mt-1 max-w-2xl text-sm text-muted">
+            Encuentra negocios que podrían comprarte y preséntate por WhatsApp.
+          </p>
+        </div>
+        {!connected && (
+          <span
+            className="bz-tint rounded-full px-4 py-1.5 text-xs font-bold"
+            style={{ '--c': '#ffd36b' } as CSSProperties}
           >
-            {MUNICIPIOS.map((m) => (
-              <option key={m} value={m}>
-                {m}
-              </option>
-            ))}
-          </select>
-        </div>
+            Falta conectar WhatsApp
+          </span>
+        )}
+      </header>
 
-        <div>
-          <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-            Teléfono de Prueba (Override WA)
-          </label>
-          <div className="relative">
-            <Phone className="w-4 h-4 text-zinc-500 absolute left-3 top-2.5" />
-            <input
-              type="text"
-              value={telPrueba}
-              onChange={(e) => setTelPrueba(e.target.value)}
-              placeholder="Ej: 5512345678 (10 dígitos)"
-              className="w-full pl-9 pr-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-100 text-sm focus:outline-none focus:border-blue-500"
-            />
-          </div>
-        </div>
+      <PlanCard plan={plan} />
 
-        <div className="flex items-end justify-between gap-2">
-          <div className="text-xs text-zinc-400">
-            Mostrando <span className="text-white font-semibold">{loteVisible.length}</span> de{' '}
-            <span className="text-white font-semibold">{filtrados.length}</span> prospectos
-          </div>
-          <div className="flex items-center gap-1.5">
-            <button
-              onClick={() => setPaginaLote((p) => Math.max(0, p - 1))}
-              disabled={paginaActual === 0}
-              className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-300 hover:bg-zinc-800 text-xs font-medium disabled:opacity-40"
-            >
-              <ChevronLeft className="w-4 h-4" />
-              10 Ant.
-            </button>
-            <span className="text-xs text-zinc-400 px-2">
-              {paginaActual + 1} / {totalPaginas}
-            </span>
-            <button
-              onClick={() => setPaginaLote((p) => Math.min(totalPaginas - 1, p + 1))}
-              disabled={paginaActual >= totalPaginas - 1}
-              className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-zinc-300 hover:bg-zinc-800 text-xs font-medium disabled:opacity-40"
-            >
-              Sig. 10
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      </div>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <section
+          key={`${prefillQuery}|${prefillMessage}`}
+          className="rounded-[28px] border border-line bg-surface/90 p-[18px] sm:p-6"
+        >
+          <h2
+            id="nueva"
+            className="mb-4 scroll-mt-24 font-display text-2xl font-extrabold text-foreground"
+          >
+            Nueva búsqueda
+          </h2>
+          <ActionForm action={searchProspectsAction} submit="Buscar negocios">
+            <label className="block space-y-1.5">
+              <span className="block text-sm font-bold text-foreground">Qué negocios buscas</span>
+              <input
+                name="query"
+                required
+                minLength={3}
+                maxLength={60}
+                placeholder="Barbería"
+                defaultValue={prefillQuery}
+                className={INPUT_CLASS}
+              />
+            </label>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="block space-y-1.5">
+                <span className="block text-sm font-bold text-foreground">Estado</span>
+                <select name="state" defaultValue="9" className={INPUT_CLASS}>
+                  {STATES.map((state, index) => (
+                    <option key={state} value={index + 1}>
+                      {state}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block space-y-1.5">
+                <span className="block text-sm font-bold text-foreground">Municipio o alcaldía</span>
+                <input
+                  name="municipality"
+                  maxLength={60}
+                  placeholder="Opcional"
+                  className={INPUT_CLASS}
+                />
+              </label>
+            </div>
+            <label className="block space-y-1.5">
+              <span className="block text-sm font-bold text-foreground">Mensaje</span>
+              <textarea
+                name="message"
+                required
+                maxLength={600}
+                defaultValue={
+                  prefillMessage ||
+                  `Hola, {nombre}. Les escribo de ${business.name}. ¿Les puedo contar cómo podemos ayudarles?`
+                }
+                className={`${INPUT_CLASS} min-h-24`}
+              />
+              <span className="block text-xs text-muted">
+                {`{nombre} se cambia por el nombre del negocio. Al final siempre se agrega: “${OPT_OUT_LINE}”`}
+              </span>
+            </label>
+            <label className="block space-y-1.5">
+              <span className="block text-sm font-bold text-foreground">Mensajes por día</span>
+              <input
+                name="dailyLimit"
+                type="number"
+                min="1"
+                max={MAX_DAILY}
+                defaultValue="20"
+                required
+                className={INPUT_CLASS}
+              />
+              <span className="block text-xs text-muted">
+                Empieza con 5 y sube poco a poco para cuidar tu número.
+              </span>
+            </label>
+          </ActionForm>
+        </section>
 
-      {/* Tabla de Prospectos */}
-      <div className="bg-zinc-900/50 border border-zinc-800 rounded-xl overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-zinc-800 bg-zinc-950/60 text-[11px] uppercase tracking-wider text-zinc-400">
-                <th className="py-3 px-4">Tortillería / Fuente</th>
-                <th className="py-3 px-4">Municipio / Dirección</th>
-                <th className="py-3 px-4">Teléfono</th>
-                <th className="py-3 px-4">Verificación Maps</th>
-                <th className="py-3 px-4 text-right">Acción WhatsApp</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-800/70 text-sm">
-              {loading ? (
-                <tr>
-                  <td colSpan={5} className="py-12 text-center text-zinc-500">
-                    Cargando prospectos desde el servidor...
-                  </td>
-                </tr>
-              ) : loteVisible.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="py-12 text-center text-zinc-500">
-                    No hay prospectos registrados para este filtro. Usa +10 INEGI o +10 Apify Maps.
-                  </td>
-                </tr>
-              ) : (
-                loteVisible.map((p, idx) => {
-                  const isDescartada = p.estatus_maps === 'CERRADA_DESCARTADA';
-                  const isVerificada = p.estatus_maps === 'ABIERTA_VERIFICADA';
-                  return (
-                    <tr
-                      key={`${p.telefono}-${idx}`}
-                      className={`hover:bg-zinc-900/80 transition-colors ${
-                        isDescartada ? 'opacity-50' : ''
-                      }`}
-                    >
-                      <td className="py-3.5 px-4">
-                        <div className="font-medium text-white">{p.nombre}</div>
-                        <div className="flex items-center gap-2 mt-1">
-                          <span className="text-[11px] px-2 py-0.5 rounded bg-zinc-800 text-zinc-300">
-                            {p.fuente || 'DENUE'}
-                          </span>
-                          {p.segmento_cliente && (
-                            <span className="text-[11px] text-zinc-500">{p.segmento_cliente}</span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <div className="text-zinc-200 font-medium">{p.municipio}</div>
-                        <div className="text-xs text-zinc-500 max-w-xs truncate">
-                          {p.direccion}
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-4 font-mono text-xs text-zinc-300">
-                        {p.telefono}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {p.google_maps_url && (
-                            <a
-                              href={p.google_maps_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs transition-colors"
-                            >
-                              <MapPin className="w-3.5 h-3.5 text-blue-400" />
-                              Maps
-                            </a>
-                          )}
-                          <button
-                            onClick={() => handleMarcarMaps(p.telefono, 'ABIERTA_VERIFICADA')}
-                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
-                              isVerificada
-                                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                                : 'bg-zinc-800/80 text-zinc-400 hover:text-emerald-300'
-                            }`}
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            Abierta
-                          </button>
-                          <button
-                            onClick={() => handleMarcarMaps(p.telefono, 'CERRADA_DESCARTADA')}
-                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
-                              isDescartada
-                                ? 'bg-red-500/20 text-red-300 border border-red-500/40'
-                                : 'bg-zinc-800/80 text-zinc-400 hover:text-red-300'
-                            }`}
-                          >
-                            <XCircle className="w-3.5 h-3.5" />
-                            Cerrada
-                          </button>
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-4 text-right">
-                        {isDescartada ? (
-                          <span className="inline-block px-2.5 py-1 rounded-md bg-red-500/10 border border-red-500/20 text-red-400 text-xs">
-                            Descartada (Cerrada)
-                          </span>
-                        ) : (
-                          <a
-                            href={buildWaUrl(p)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium transition-colors"
-                          >
-                            <MessageCircle className="w-3.5 h-3.5" />
-                            Mandar WA
-                          </a>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+        <div className="bz-stagger space-y-4">
+          {campaigns.length === 0 && (
+            <section className="rounded-[28px] border border-dashed border-line bg-surface/90 px-6 py-12 text-center">
+              <p className="font-display text-lg font-extrabold text-foreground">
+                Aún no hay búsquedas
+              </p>
+              <p className="mx-auto mt-1.5 max-w-md text-sm text-muted">
+                Cuando busques negocios, aquí los revisas antes de escribirles.
+              </p>
+            </section>
+          )}
+          {campaigns.map(({ id, name, status, contacts, messageTemplate }) => {
+            const written = contacts.filter((c) => c.lastOutboundAt).length
+            const replied = contacts.filter((c) => c.lastInboundAt).length
+            const hidden = <input type="hidden" name="id" value={id} />
+            return (
+              <section
+                key={id}
+                className="rounded-[28px] border border-line bg-surface/90 p-[18px] sm:p-6"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <h2 className="font-display text-xl font-extrabold text-foreground">{name}</h2>
+                  <span
+                    className="bz-tint rounded-full px-3 py-1 text-xs font-bold"
+                    style={{ '--c': STATUS[status].color } as CSSProperties}
+                  >
+                    {STATUS[status].label}
+                  </span>
+                </div>
+                <p className="mt-1 text-sm text-muted">
+                  {contacts.length} negocios · {written} revisados · {replied} respondieron
+                </p>
+                <details className="my-4 overflow-hidden rounded-[20px] border border-line bg-raised">
+                  <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-bold text-foreground">
+                    Ver negocios y mensaje
+                  </summary>
+                  <p className="border-t border-line bg-surface px-4 py-3 text-sm text-foreground">
+                    {messageTemplate}
+                  </p>
+                  <ul className="max-h-80 divide-y divide-line overflow-y-auto border-t border-line px-4">
+                    {contacts.map((c) => (
+                      <li key={c.id} className="flex justify-between gap-4 py-2.5 text-sm">
+                        <span className="min-w-0">
+                          <span className="block font-semibold text-foreground">{c.companyName}</span>
+                          <span className="text-xs text-muted">{c.area}</span>
+                        </span>
+                        <span className="shrink-0 text-right text-xs font-bold text-muted">
+                          {c.lastInboundAt
+                            ? 'Respondió'
+                            : c.stage === 'PERDIDO'
+                              ? 'Descartado'
+                              : c.lastOutboundAt
+                                ? 'Escrito'
+                                : 'Pendiente'}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+                {status === 'BORRADOR' && (
+                  <div className="space-y-4">
+                    <ActionForm action={startCampaignAction} submit="Empezar a escribir">
+                      {hidden}
+                      <label className="flex cursor-pointer items-start gap-3 text-sm text-foreground">
+                        <input
+                          type="checkbox"
+                          name="accept"
+                          required
+                          className="mt-0.5 size-5 shrink-0 accent-accent"
+                        />
+                        Entiendo que WhatsApp puede bloquear un número que escribe a desconocidos, y usaré uno que no sea mi número principal.
+                      </label>
+                    </ActionForm>
+                    <ActionForm action={deleteDraftAction} submit="Borrar búsqueda" variant="danger">
+                      {hidden}
+                    </ActionForm>
+                  </div>
+                )}
+                {(status === 'ACTIVA' || status === 'PAUSADA') && (
+                  <ActionForm
+                    action={toggleCampaignAction}
+                    submit={status === 'ACTIVA' ? 'Pausar' : 'Continuar'}
+                    variant="secondary"
+                  >
+                    {hidden}
+                    <input
+                      type="hidden"
+                      name="status"
+                      value={status === 'ACTIVA' ? 'PAUSADA' : 'ACTIVA'}
+                    />
+                  </ActionForm>
+                )}
+              </section>
+            )
+          })}
         </div>
       </div>
     </div>
-  );
+  )
 }

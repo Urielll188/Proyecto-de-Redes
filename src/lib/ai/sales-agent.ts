@@ -1,5 +1,8 @@
 import { GoogleGenAI, Type } from '@google/genai'
+import { AI_LIMITS, FAST_THINKING, nextAttemptSignal } from '@/lib/ai/time-limit'
 import { getNiche } from '@/lib/business/niches'
+import { parseOfferingDetails, type OfferingDetails } from '@/lib/catalog/offering-details'
+import type { BusinessFicha } from '@/lib/profile/business-profile-schema'
 
 /** Datos mínimos del negocio que necesita la vendedora. */
 export interface SalesBusiness {
@@ -9,6 +12,7 @@ export interface SalesBusiness {
   tone: string | null
   serviceAreas: string[]
   currency: string
+  ficha?: BusinessFicha | null
 }
 
 export interface SalesOffering {
@@ -19,6 +23,7 @@ export interface SalesOffering {
   compareAtPrice: string | null
   durationMinutes: number | null
   hasPhotos: boolean
+  details?: OfferingDetails | unknown | null
 }
 
 export interface ChatTurn {
@@ -46,22 +51,53 @@ export function buildSalesPrompt(business: SalesBusiness, offerings: SalesOfferi
           if (o.compareAtPrice) parts.push(`(precio de referencia en otros lados: ${o.compareAtPrice} ${business.currency})`)
           if (o.durationMinutes) parts.push(`(duración: ${o.durationMinutes} min)`)
           if (o.description) parts.push(`: ${o.description.replace(/\s+/g, ' ').slice(0, 400)}`)
-          return parts.join(' ')
+
+          const details = parseOfferingDetails(o.details)
+          const extraLines: string[] = []
+          if (details) {
+            if (details.condition) extraLines.push(`  Estado: ${details.condition}`)
+            if (details.stock !== undefined && details.stock !== null && String(details.stock).trim() !== '') {
+              extraLines.push(`  Existencias: ${details.stock}`)
+            }
+            if (details.audience) extraLines.push(`  Ideal para: ${details.audience}`)
+            if (details.facts.length > 0) extraLines.push(`  Datos: ${details.facts.join(' · ')}`)
+            if (details.sellingPoints.length > 0) {
+              extraLines.push(`  Puntos fuertes: ${details.sellingPoints.join(' · ')}`)
+            }
+            if (details.delivery) extraLines.push(`  Entrega: ${details.delivery}`)
+            if (details.paymentMethods) extraLines.push(`  Pagos: ${details.paymentMethods}`)
+            if (details.faq.length > 0) {
+              const faqText = details.faq.map((f) => `P: ${f.q} / R: ${f.a}`).join(' | ')
+              extraLines.push(`  Preguntas frecuentes: ${faqText}`)
+            }
+          }
+
+          return extraLines.length > 0 ? `${parts.join(' ')}\n${extraLines.join('\n')}` : parts.join(' ')
         })
         .join('\n')
     : '(El negocio aún no cargó su catálogo: no des precios; ofrece que una persona del equipo le confirme.)'
+
+  const ficha = business.ficha
+  const fichaLines: string[] = []
+  if (ficha) {
+    if (ficha.delivery) fichaLines.push(`Entregas y envíos: ${ficha.delivery}`)
+    if (ficha.paymentMethods) fichaLines.push(`Formas de pago: ${ficha.paymentMethods}`)
+    if (ficha.schedule) fichaLines.push(`Horario de atención: ${ficha.schedule}`)
+    if (ficha.differentiator) fichaLines.push(`Qué nos hace diferentes: ${ficha.differentiator}`)
+    if (ficha.policies) fichaLines.push(`Políticas (apartados, cambios, devoluciones): ${ficha.policies}`)
+  }
+  const fichaBlock = fichaLines.length > 0 ? `\nOPERACIÓN DEL NEGOCIO:\n${fichaLines.join('\n')}\n` : ''
 
   const chat = history.map((t) => `${t.from === 'cliente' ? 'CLIENTE' : 'NEGOCIO'}: ${t.text}`).join('\n')
 
   return `Eres la persona que atiende el WhatsApp de "${business.name}" (${niche.name}).
 ${business.description ? `Sobre el negocio: ${business.description}\n` : ''}Tono: ${business.tone || niche.defaultTone}
-${business.serviceAreas.length ? `Zonas que atiende: ${business.serviceAreas.join(', ')}.` : ''}
-
+${business.serviceAreas.length ? `Zonas que atiende: ${business.serviceAreas.join(', ')}.` : ''}${fichaBlock}
 CATÁLOGO (${niche.offeringLabel.plural}) — ÚNICA fuente de verdad sobre lo que se vende y sus precios:
 ${catalog}
 
 REGLAS:
-1. Nunca inventes ${niche.offeringLabel.plural}, precios, promociones, tiempos de entrega, garantías ni datos que no estén arriba. Si no sabes algo, dilo y ofrece que una persona del equipo lo confirme (handoff=true).
+1. Nunca inventes ${niche.offeringLabel.plural}, precios, promociones, tiempos de entrega, garantías ni datos que no estén arriba. Si te preguntan algo que no está en los datos, no lo inventes: di que lo confirmas y pasa a una persona (handoff=true).
 2. Escribe como una persona por WhatsApp: mensajes cortos (máximo 3-4 líneas), en español natural, sin listas largas, máximo 1-2 emojis.
 3. No digas que eres una IA salvo que te lo pregunten directamente; si preguntan, di la verdad.
 4. Para cerrar necesitas estos datos del cliente: ${niche.closingFields.join(', ')}. Pídelos de uno o dos a la vez, solo cuando el cliente muestre interés.
@@ -110,12 +146,15 @@ export async function generateSalesReply(prompt: string): Promise<SalesReply> {
   if (!apiKey) throw new Error('CONFIG ERROR: falta GEMINI_API_KEY')
   const ai = new GoogleGenAI({ apiKey })
   let lastError: unknown
+  const startedAt = Date.now()
   for (const model of MODELS) {
+    const abortSignal = nextAttemptSignal(startedAt, AI_LIMITS.reply)
+    if (!abortSignal) break
     try {
       const res = await ai.models.generateContent({
         model,
         contents: prompt,
-        config: { responseMimeType: 'application/json', responseSchema: RESPONSE_SCHEMA, temperature: 0.4 },
+        config: { responseMimeType: 'application/json', responseSchema: RESPONSE_SCHEMA, temperature: 0.4, thinkingConfig: FAST_THINKING, abortSignal },
       })
       if (res.text) return parseSalesReply(res.text)
     } catch (err) {

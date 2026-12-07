@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { type CSSProperties, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { toast } from 'sonner'
@@ -60,28 +60,58 @@ export function AcceptInviteClient({
   }
 
   return (
-    <div className="min-h-screen bg-[#050507] text-zinc-100 flex items-center justify-center px-4 py-12">
-      <div className="w-full max-w-md rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-xl p-8 space-y-6">
-        <div className="flex items-center justify-between">
-          <span className="text-lg font-black tracking-wider text-white">BLITZR</span>
-          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-400 border border-cyan-500/30">
-            INVITACIÓN
+    <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-x-clip bg-[#080707] px-4 py-10 text-[#f6efe8]">
+      {/* Manchas ambientales v3 */}
+      <div aria-hidden className="pointer-events-none fixed inset-0 overflow-hidden">
+        <div className="absolute -left-24 -top-24 size-[340px] rounded-full bg-[#eba463]/20 blur-[110px] [animation:bz-drift1_14s_ease-in-out_infinite_alternate]" />
+        <div className="absolute -bottom-24 -right-24 size-[340px] rounded-full bg-[#7c5cff]/18 blur-[110px] [animation:bz-drift2_16s_ease-in-out_infinite_alternate]" />
+      </div>
+
+      <section className="bz-enter relative z-10 w-full max-w-[440px] space-y-6 rounded-[28px] border border-white/10 bg-[#14110f]/95 p-6 shadow-[0_32px_90px_-30px_rgba(0,0,0,0.9)] sm:p-8">
+        <div className="flex items-center justify-between gap-3">
+          <Link
+            href="/"
+            className="inline-flex min-h-11 items-center gap-2.5 font-display text-xl font-extrabold tracking-[-0.04em] text-[#f6efe8]"
+          >
+            <span className="grid size-8 place-items-center rounded-[10px] border border-[#eba463]/35 bg-[#1d1916]">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
+                <polygon points="12,2.5 22,20.5 2,20.5" fill="#eba463" />
+                <text
+                  x="12"
+                  y="18.2"
+                  textAnchor="middle"
+                  fill="#080707"
+                  fontSize="10"
+                  fontWeight="900"
+                  fontFamily="system-ui, sans-serif"
+                >
+                  B
+                </text>
+              </svg>
+            </span>
+            BLITZR
+          </Link>
+          <span
+            className="bz-tint rounded-full px-3 py-1 text-xs font-bold"
+            style={{ '--c': '#eba463' } as CSSProperties}
+          >
+            Invitación
           </span>
         </div>
 
         {status !== 'VALID' ? (
           <div className="space-y-4">
-            <div className="w-12 h-12 rounded-xl bg-red-500/15 border border-red-500/30 flex items-center justify-center text-red-400">
-              <AlertCircle className="w-6 h-6" />
+            <div className="grid size-13 place-items-center rounded-[18px] border border-red-500/35 bg-red-950/60 text-red-300">
+              <AlertCircle className="size-6" aria-hidden />
             </div>
-            <h1 className="text-xl font-bold text-white">
+            <h1 className="font-display text-[clamp(24px,7vw,30px)] font-extrabold leading-tight tracking-[-0.03em] text-[#f6efe8]">
               {status === 'EXPIRED'
                 ? 'Esta invitación expiró'
                 : status === 'ALREADY_ACCEPTED'
                   ? 'Invitación ya utilizada'
                   : 'Invitación no válida'}
             </h1>
-            <p className="text-sm text-zinc-400">
+            <p className="text-sm leading-relaxed text-[#b3a89d]">
               {status === 'EXPIRED'
                 ? 'Pide al dueño o administrador del negocio que genere un nuevo enlace.'
                 : status === 'ALREADY_ACCEPTED'
@@ -90,46 +120,54 @@ export function AcceptInviteClient({
             </p>
             <Link
               href="/dashboard"
-              className="inline-flex w-full items-center justify-center px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-sm font-semibold text-white transition-colors"
+              className="bz-press inline-flex min-h-[52px] w-full items-center justify-center rounded-full bg-[#f6efe8] px-6 text-base font-extrabold text-[#080707] transition-colors hover:bg-white"
             >
               Ir al panel
             </Link>
           </div>
         ) : (
           <div className="space-y-5">
-            <div className="w-12 h-12 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
-              <Building2 className="w-6 h-6" />
+            <div className="grid size-13 place-items-center rounded-[18px] border border-[#eba463]/35 bg-[#eba463]/14 text-[#eba463]">
+              <Building2 className="size-6" aria-hidden />
             </div>
 
-            <div className="space-y-1.5">
-              <h1 className="text-xl font-bold text-white">
+            <div className="space-y-2">
+              <h1 className="line-clamp-2 break-words font-display text-[clamp(24px,7vw,32px)] font-extrabold leading-[1.08] tracking-[-0.03em] text-[#f6efe8]">
                 Te invitaron a {businessName}
               </h1>
-              <p className="text-sm text-zinc-400">
+              <p className="text-sm leading-relaxed text-[#b3a89d]">
                 {inviterName ? `${inviterName} te invitó` : 'Te invitaron'} a colaborar con el rol de{' '}
-                <span className="text-cyan-300 font-semibold">{roleLabel}</span>.
+                <span className="font-bold text-[#eba463]">{roleLabel}</span>.
               </p>
             </div>
 
-            <div className="rounded-xl bg-black/40 border border-white/10 p-3.5 text-xs space-y-1">
-              <p className="text-zinc-400">
-                Invitación para: <span className="text-zinc-100 font-medium">{invitedEmail}</span>
+            <div className="space-y-1.5 rounded-[20px] border border-[#2a2522] bg-[#1d1916] p-4 text-xs">
+              <p className="break-all text-[#b3a89d]">
+                Invitación para:{' '}
+                <span className="font-bold text-[#f6efe8]">{invitedEmail}</span>
               </p>
               {loggedInEmail && (
-                <p className="text-zinc-400">
-                  Sesión actual: <span className="text-zinc-100 font-medium">{loggedInEmail}</span>
+                <p className="break-all text-[#b3a89d]">
+                  Sesión actual:{' '}
+                  <span className="font-bold text-[#f6efe8]">{loggedInEmail}</span>
                 </p>
               )}
             </div>
 
             {emailMismatch && (
-              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-200">
+              <div
+                role="alert"
+                className="rounded-[18px] border border-amber-500/35 bg-amber-950/50 p-3.5 text-xs leading-relaxed text-amber-200"
+              >
                 Debes iniciar sesión con <strong>{invitedEmail}</strong> para aceptar esta invitación.
               </div>
             )}
 
             {error && (
-              <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3.5 text-xs text-red-300">
+              <div
+                role="alert"
+                className="rounded-[18px] border border-red-500/35 bg-red-950/60 p-3.5 text-xs leading-relaxed text-red-200"
+              >
                 {error}
               </div>
             )}
@@ -137,39 +175,39 @@ export function AcceptInviteClient({
             {!loggedInEmail ? (
               <Link
                 href={`/login?next=${encodeURIComponent(`/invite/${token}`)}`}
-                className="inline-flex w-full items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white text-sm font-semibold shadow-lg shadow-cyan-500/20"
+                className="bz-press inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#f6efe8] px-6 text-base font-extrabold text-[#080707] transition-colors hover:bg-white"
               >
-                <LogIn className="w-4 h-4" />
-                Iniciar sesión para aceptar
+                <LogIn className="size-5 shrink-0" aria-hidden />
+                <span>Iniciar sesión para aceptar</span>
               </Link>
             ) : (
               <button
                 type="button"
                 disabled={submitting || Boolean(emailMismatch)}
                 onClick={handleAccept}
-                className="inline-flex w-full items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-black text-sm font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className="bz-press inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#eba463] px-6 text-base font-extrabold text-[#080707] shadow-[0_14px_38px_-14px_rgba(235,164,99,0.65)] transition-colors hover:bg-[#f5b77a] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {submitting ? (
                   <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Uniéndote...
+                    <Loader2 className="size-5 animate-spin" aria-hidden />
+                    <span>Uniéndote...</span>
                   </>
                 ) : (
                   <>
-                    <CheckCircle2 className="w-4 h-4" />
-                    Unirme a {businessName}
+                    <CheckCircle2 className="size-5 shrink-0" aria-hidden />
+                    <span className="line-clamp-1">Unirme a {businessName}</span>
                   </>
                 )}
               </button>
             )}
 
-            <p className="text-[11px] text-zinc-500 flex items-center gap-1.5 justify-center">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              Enlace cifrado de un solo uso
+            <p className="flex items-center justify-center gap-1.5 text-xs text-[#b3a89d]">
+              <ShieldCheck className="size-4 shrink-0 text-[#5eead4]" aria-hidden />
+              <span>Enlace cifrado de un solo uso</span>
             </p>
           </div>
         )}
-      </div>
+      </section>
     </div>
   )
 }
